@@ -124,6 +124,7 @@ pnpm release:next      # roda ci:local, publica imagens no GHCR e os arquivos de
 - `Docs/engine-operations.md`, `Docs/physical-snapshots.md`, `Docs/logical-backups.md`, `Docs/storage-destinations.md` - como cada fluxo funciona
 - `Docs/runbooks/` - backup travado, restore falho, falha de storage, rotação de chaves
 - `.agents/skills/` - fluxos de trabalho (lab, deploy na VM, rodada de testes, i18n, release)
+- `apps/site/` - site público do projeto (`pnpm dev:site`, `pnpm build:site`)
 
 ## Portas na VPS e Coolify
 

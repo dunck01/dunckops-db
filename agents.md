@@ -73,7 +73,7 @@ Backend `apps/api-dotnet/` (request flow: Endpoint -> MediatR Command/Query -> I
 - Tests: `DunckOps.{Api,Application,Infrastructure}.Tests/`.
 Agent `apps/docker-agent/` (runs on the VPS): `Program.cs` routes; `EngineProvisioning.<Engine|Flow>.cs` partials; `<Engine>Operations.cs`; `PhysicalSnapshots.cs`; `SystemUpdates.cs` + `update-runner.sh`.
 Frontend `apps/web/src/`: `pages/` (routes), `components/` (feature panels; `ui/` primitives), `hooks/` (all API calls via `lib/api.ts`), `lib/i18n.ts` + `lib/messages.ts` (pt-BR/en), `lib/engineAvailability.ts` (public engine gate).
-Shared: `packages/contracts/src/` (DTO types). Runtime images: `infra/docker/<runtime>/` + root `Dockerfile.*`. Install/update/release scripts: `infra/scripts/`. Docs: `Docs/` (engine operations, runbooks, architecture).
+Site `apps/site/`: public static site (landing, getting started, legal), pt-BR/en catalogs in `src/lib/*Translations.ts`; claims must match the support matrix. Shared: `packages/contracts/src/` (DTO types). Runtime images: `infra/docker/<runtime>/` + root `Dockerfile.*`. Install/update/release scripts: `infra/scripts/`. Docs: `Docs/` (engine operations, runbooks, architecture).
 
 ## Agent Skills (`.agents/skills/`)
 Shared by Codex, Antigravity, Grok, Claude Code (`.claude/skills` links here) and any Agent Skills tool. Tools without skill support: open the `SKILL.md` listed below before the matching task.
