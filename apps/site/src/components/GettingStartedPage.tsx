@@ -1,7 +1,7 @@
 import { ArrowRight, Download, KeyRound, Laptop, RefreshCw, Server, ShieldCheck, Usb } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { t } from '../lib/i18n';
-import { discussionsUrl, docsUrl, installCommand, issuesUrl } from '../lib/links';
+import { discussionsUrl, docsUrl, installCommand, issuesUrl, offlineBundleUrl } from '../lib/links';
 
 function Step({ number, title, children }: { number: number; title: string; children: ReactNode }) {
   return (
@@ -46,7 +46,7 @@ export function GettingStartedPage() {
           </div>
           <h2 className="mt-4 sm:mt-5 text-lg sm:text-xl font-semibold text-slate-100">{t('Instalação offline')}</h2>
           <p className="mt-2 text-xs sm:text-sm leading-6 text-slate-400">{t('Use um bundle versionado em mídia removível quando a VPS não pode acessar a internet.')}</p>
-          <a href="https://get.dunckops.com/offline/" className="mt-4 sm:mt-5 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-primary-300 transition-colors hover:text-primary-200">
+          <a href={offlineBundleUrl} target="_blank" rel="noreferrer" className="mt-4 sm:mt-5 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-primary-300 transition-colors hover:text-primary-200">
             {t('Baixar bundle offline')} <ArrowRight className="h-4 w-4" />
           </a>
           <p className="mt-3 sm:mt-4 text-xs text-slate-500">{t('Requer Docker Engine e Docker Compose v2 já instalados na VPS Linux amd64.')}</p>
@@ -60,7 +60,7 @@ export function GettingStartedPage() {
             <h2 className="text-xl font-semibold text-slate-100">{t('Instalação offline por mídia removível')}</h2>
           </div>
           <ol className="mt-6 space-y-6">
-            <Step number={1} title={t('Baixe e confira o bundle')}>{t('Em uma máquina conectada, abra a página do bundle offline e confira o SHA-256 publicado para a versão.')}</Step>
+            <Step number={1} title={t('Baixe e confira o bundle')}>{t('Em uma máquina conectada, baixe da última release no GitHub o bundle e o arquivo .sha256, e confira com')} <code className={code}>sha256sum -c</code>.</Step>
             <Step number={2} title={t('Transfira para a VPS')}>{t('Copie o arquivo para a mídia removível e depois para um diretório local da VPS isolada.')}</Step>
             <Step number={3} title={t('Extraia e instale')}>{t('Extraia com')} <code className={code}>tar -xf dunckops-offline-vX.Y.Z.tar.xz</code>{t(', entre no diretório extraído e rode')} <code className={code}>sudo bash install-offline.sh</code>.</Step>
             <Step number={4} title={t('Acesse a plataforma')}>{t('Abra')} <code className={code}>http://IP_DA_VPS:9000/setup</code> {t('para concluir a configuração inicial.')}</Step>

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { chromium } from '@playwright/test';
 import { createMutationSession } from './postgres-mutation-session.mjs';
 
-const BASE = 'http://192.168.2.29:9000';
+const BASE = new URL(process.env.DUNCKOPS_BASE_URL || 'http://localhost:9000').origin;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const args = process.argv.slice(2);
 if (args.some(arg => arg !== '--inspect' && arg !== '--execute-recovery' && arg !== '--config' && !arg.startsWith('/')))

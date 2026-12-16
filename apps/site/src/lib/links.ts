@@ -6,3 +6,4 @@ export const discussionsUrl = `${repoUrl}/discussions`;
 export const licenseUrl = `${repoUrl}/blob/main/LICENSE`;
 export const securityUrl = `${repoUrl}/security/policy`;
 export const installCommand = 'curl -fsSL https://get.dunckops.com/install.sh | sudo bash';
+export const offlineBundleUrl = `${repoUrl}/releases/latest`;

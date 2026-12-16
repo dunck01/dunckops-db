@@ -34,7 +34,7 @@ export const siteEnglish: Record<string, string> = {
   "Use um bundle versionado em mídia removível quando a VPS não pode acessar a internet.": "Use a versioned bundle on removable media when the VPS cannot reach the internet.",
   "Requer Docker Engine e Docker Compose v2 já instalados na VPS Linux amd64.": "Requires Docker Engine and Docker Compose v2 already installed on a Linux amd64 VPS.",
   "Instalação offline por mídia removível": "Offline installation from removable media",
-  "Em uma máquina conectada, abra a página do bundle offline e confira o SHA-256 publicado para a versão.": "On a connected machine, open the offline bundle page and check the SHA-256 published for the version.",
+  "Em uma máquina conectada, baixe da última release no GitHub o bundle e o arquivo .sha256, e confira com": "On a connected machine, download the bundle and its .sha256 file from the latest GitHub release and check them with",
   "Copie o arquivo para a mídia removível e depois para um diretório local da VPS isolada.": "Copy the file to removable media and then to a local directory on the isolated VPS.",
   "Extraia com": "Extract with",
   ", entre no diretório extraído e rode": ", enter the extracted directory and run",

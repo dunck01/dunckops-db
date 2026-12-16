@@ -2,10 +2,10 @@ import { chromium } from '@playwright/test';
 import { join } from 'path';
 import { writeFileSync } from 'fs';
 
-const BASE_URL = 'http://172.29.207.89:9000';
+const BASE_URL = new URL(process.env.DUNCKOPS_BASE_URL || 'http://localhost:9000').origin;
 const EMAIL = process.env.AUDIT_EMAIL;
 const PASSWORD = process.env.AUDIT_PASSWORD;
-const ARTIFACTS_DIR = 'C:\\Projetos\\GitHub\\projects-db-pitr\\artifacts\\visual-audit';
+const ARTIFACTS_DIR = process.env.AUDIT_ARTIFACTS_DIR || join(process.cwd(), 'artifacts', 'visual-audit');
 
 const findings = [];
 const consoleLogs = [];

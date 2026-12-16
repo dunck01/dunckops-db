@@ -9,9 +9,9 @@
 
 ## Em uma maquina com internet
 
-1. Acesse `https://get.dunckops.com/offline/`.
-2. Baixe `dunckops-offline-vX.Y.Z.tar.xz` e confira o SHA-256 indicado em `latest.json`.
-3. Copie o arquivo para o pendrive.
+1. Acesse `https://github.com/dunck01/dunckops-db/releases/latest`.
+2. Baixe `dunckops-offline-vX.Y.Z.tar.xz` e `dunckops-offline-vX.Y.Z.tar.xz.sha256` e confira: `sha256sum -c dunckops-offline-vX.Y.Z.tar.xz.sha256`.
+3. Copie os dois arquivos para o pendrive.
 
 ## Na VPS isolada
 

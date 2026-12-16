@@ -64,6 +64,20 @@ function Get-NextVersion($latest, [string]$bump) {
 }
 
 $latest = Get-LatestSemverTag
+
+# The open-source repository started without the old tags: never publish a version lower than
+# the one already live on the distribution site (installations only move forward).
+$distributionRoot = if ([string]::IsNullOrWhiteSpace($DistributionRepoPath)) { Join-Path (Split-Path (Get-Location).Path -Parent) "dunck01.github.io" } else { $DistributionRepoPath }
+$publishedVersionFile = Join-Path $distributionRoot "version.json"
+if (Test-Path -LiteralPath $publishedVersionFile -PathType Leaf) {
+    $published = (Get-Content -Raw -LiteralPath $publishedVersionFile | ConvertFrom-Json).version
+    if ($published -match "^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$") {
+        $publishedTuple = [pscustomobject]@{ Tag = "v$published"; Major = [int]$Matches.major; Minor = [int]$Matches.minor; Patch = [int]$Matches.patch }
+        if ([version]"$($publishedTuple.Major).$($publishedTuple.Minor).$($publishedTuple.Patch)" -gt [version]"$($latest.Major).$($latest.Minor).$($latest.Patch)") {
+            $latest = $publishedTuple
+        }
+    }
+}
 $nextVersion = Get-NextVersion $latest $Bump
 
 Write-Host "Ultima tag: $($latest.Tag)" -ForegroundColor Cyan

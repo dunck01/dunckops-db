@@ -42,6 +42,7 @@ nunit-*.xml
 # Logs
 *.log
 artifacts/demo/
+artifacts/visual-audit/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

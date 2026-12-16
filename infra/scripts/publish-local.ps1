@@ -152,7 +152,11 @@ curl -fsSL https://get.dunckops.com/install.sh | sudo env DUNCKOPS_VERSION={3} b
 
 The installer generates a first-owner setup token in `/opt/dunckops/.env`; open `/setup` to create the company and the Owner.
 
-Runtime updates download immutable public assets from `https://get.dunckops.com/releases/v{3}/`, preserving repository-relative paths. Private GitHub source access and GitHub credentials are not required on installations.
+Runtime updates download immutable public assets from `https://get.dunckops.com/releases/v{3}/`, preserving repository-relative paths. GitHub credentials are not required on installations.
+
+### Offline Installation
+
+Download `dunckops-offline-v{3}.tar.xz` and its `.sha256` from the assets below, check the hash (`sha256sum -c dunckops-offline-v{3}.tar.xz.sha256`), copy both to removable media and follow `infra/offline/README.md`.
 
 ### Manual Installation
 
@@ -192,7 +196,21 @@ docker compose -f docker-compose.prod.yml -f docker-compose.docker-ops.prod.yml 
         "X-GitHub-Api-Version" = "2022-11-28"
     }
 
-    Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/$Repository/releases" -Headers $headers -ContentType "application/json" -Body $payload | Out-Null
+    return Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/$Repository/releases" -Headers $headers -ContentType "application/json" -Body $payload
+}
+
+function Add-GitHubReleaseAsset {
+    param([string]$Repository, $Release, [string]$Token, [string]$File)
+
+    $item = Get-Item -LiteralPath $File
+    if ($item.Length -ge 2GB) { throw "$($item.Name) excede o limite de 2 GiB por asset de GitHub Release." }
+    $headers = @{
+        Authorization = "Bearer $Token"
+        Accept = "application/vnd.github+json"
+        "X-GitHub-Api-Version" = "2022-11-28"
+    }
+    $uri = "https://uploads.github.com/repos/$Repository/releases/$($Release.id)/assets?name=$([uri]::EscapeDataString($item.Name))"
+    Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -ContentType "application/octet-stream" -InFile $item.FullName -TimeoutSec 3600 | Out-Null
 }
 
 function Assert-GitRepo($Path, $Name) {
@@ -267,7 +285,7 @@ if (-not [string]::IsNullOrWhiteSpace((git tag --list "v$Version"))) {
 
 # Guard: remote Docker Agent releases are signed with a key kept outside the repo. The matching public
 # key (infra/offline/agent-release-public.pem) is the trust anchor built into AgentReleaseApproval.cs.
-# Source: AGENT_RELEASE_SIGNING_KEY_B64 in the gitignored .env (travels with the R2 keys), else the key file.
+# Source: AGENT_RELEASE_SIGNING_KEY_B64 in the gitignored .env, else the key file.
 $AgentReleaseSigningKeyFile = if ($env:AGENT_RELEASE_SIGNING_KEY_FILE) { $env:AGENT_RELEASE_SIGNING_KEY_FILE } else { Join-Path $HOME ".config/dunckops/agent-release-signing-key.pem" }
 $AgentReleaseKeyId = "dunckops-release-2026"
 if (-not [string]::IsNullOrWhiteSpace($env:AGENT_RELEASE_SIGNING_KEY_B64)) {
@@ -313,7 +331,7 @@ if ([string]::IsNullOrWhiteSpace($DistributionRepoPath)) {
     $DistributionRepoPath = Join-Path (Get-Item $RootPath).Parent.FullName "dunck01.github.io"
 }
 
-Assert-GitRepo $RootPath "projects-db-pitr"
+Assert-GitRepo $RootPath "dunckops-db"
 Assert-GitRepo $DistributionRepoPath "dunck01.github.io"
 Assert-CleanGitWorktree $DistributionRepoPath "dunck01.github.io"
 $VersionedAssetsPath = "releases/v$Version"
@@ -490,7 +508,7 @@ foreach ($script in @("update.sh", "rollback.sh", "backup-before-update.sh", "in
 Write-Host "  -> version.json, install.sh, compose e env copiados para dunck01.github.io" -ForegroundColor Green
 
 # 6. Git commit e push em ambos os repositórios
-Write-Host "`n[5/5] Publicando alterações no GitHub e Cloudflare R2..." -ForegroundColor Yellow
+Write-Host "`n[5/5] Publicando alterações no GitHub..." -ForegroundColor Yellow
 
 # Sincronizar o dunck01.github.io
 Write-Host "  -> Atualizando dunck01.github.io no GitHub..." -ForegroundColor Cyan
@@ -500,14 +518,14 @@ foreach ($file in $removedRootFiles) { Remove-Item -LiteralPath (Join-Path $Dist
 Commit-And-Push $DistRepoPath "main" "chore: bump version to v$Version (local build)" @($VersionedAssetsPath, "version.json", "install.sh", "docker-compose.prod.yml", "docker-compose.docker-ops.prod.yml", "env.production.example", ".env.production.example", "index.html", "scripts/update.sh", "scripts/rollback.sh", "scripts/backup-before-update.sh", "scripts/install-ports.sh" + $removedRootFiles)
 
 # Sincronizar o repositório principal
-Write-Host "  -> Atualizando projects-db-pitr no GitHub..." -ForegroundColor Cyan
+Write-Host "  -> Atualizando dunckops-db no GitHub..." -ForegroundColor Cyan
 $CurrentBranch = (git branch --show-current).Trim()
 # Stage tracked release changes only; local audit helpers and untracked artifacts
 # must never be swept into a release commit implicitly.
 git add --update -- . ':!release-artifacts' ':!release-artifacts/**'
 $MainStaged = git diff --cached --name-only
 if ([string]::IsNullOrWhiteSpace($MainStaged)) {
-    Write-Host "  -> Sem alteracoes para commitar em projects-db-pitr" -ForegroundColor Yellow
+    Write-Host "  -> Sem alteracoes para commitar em dunckops-db" -ForegroundColor Yellow
 } else {
     git commit -m "chore: release version v$Version (local build)"
 }
@@ -516,12 +534,12 @@ git tag "v$Version"
 git push origin "v$Version"
 
 Write-Host "  -> Criando GitHub Release v$Version..." -ForegroundColor Cyan
-New-GitHubRelease -Repository $Repository -Tag "v$Version" -Version $Version -Token $GitHubToken -Registry $Registry -Owner $Owner
+$GitHubRelease = New-GitHubRelease -Repository $Repository -Tag "v$Version" -Version $Version -Token $GitHubToken -Registry $Registry -Owner $Owner
 
-# Upload do bundle offline privado para o Cloudflare R2 (acesso restrito aos clientes)
-Write-Host "  -> Enviando bundle offline para Cloudflare R2..." -ForegroundColor Cyan
-node (Join-Path $PSScriptRoot "upload-r2.mjs") --file $OfflineBundle --key "releases/v$Version/dunckops-offline-v$Version.tar.xz"
-if ($LASTEXITCODE -ne 0) { throw "Falha ao enviar o bundle offline para o Cloudflare R2." }
+# Bundle offline publico: anexado a GitHub Release junto com o SHA-256.
+Write-Host "  -> Anexando bundle offline a GitHub Release..." -ForegroundColor Cyan
+Add-GitHubReleaseAsset -Repository $Repository -Release $GitHubRelease -Token $GitHubToken -File $OfflineBundle
+Add-GitHubReleaseAsset -Repository $Repository -Release $GitHubRelease -Token $GitHubToken -File "$OfflineBundle.sha256"
 
 Write-Host "`n==============================================" -ForegroundColor Green
 Write-Host " Publicação Concluída com Sucesso! (v$Version)" -ForegroundColor Green
