@@ -1,0 +1,9 @@
+FROM docker.io/library/cassandra:5.0.9@sha256:acd754f07c73f3a166bb477354b56ce9a05690c3e5e2aaacc1aab2afddba6436
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends python3-venv \
+    && python3 -m venv /opt/cassandra-python \
+    && /opt/cassandra-python/bin/pip install --no-cache-dir cassandra-driver==3.29.3 \
+    && rm -rf /var/lib/apt/lists/* \
+    && /opt/cassandra-python/bin/python -c "import cassandra; assert cassandra.__version__ == '3.29.3'"
+COPY infra/docker/cassandra-operations/runtime.py /opt/cassandra-operations/runtime.py
+ENTRYPOINT ["/opt/cassandra-python/bin/python", "-B", "/opt/cassandra-operations/runtime.py"]

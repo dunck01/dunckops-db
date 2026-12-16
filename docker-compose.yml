@@ -1,0 +1,112 @@
+name: dunckops-platform
+
+services:
+  api:
+    container_name: dunckops-api
+    image: dunckops-api:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.dotnet-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: ${ConnectionStrings__DefaultConnection:?ConnectionStrings__DefaultConnection is required}
+      Encryption__MasterKey: ${Encryption__MasterKey:?Encryption__MasterKey is required}
+      Jwt__Key: ${Jwt__Key:?Jwt__Key is required}
+      Jwt__Issuer: ${Jwt__Issuer:-pitr}
+      Jwt__Audience: ${Jwt__Audience:-pitr}
+      DOCKER_ALLOW_ANY_CONTAINER: ${DOCKER_ALLOW_ANY_CONTAINER:-false}
+      DOCKER_AGENT_URL: ${DOCKER_AGENT_URL:-http://docker-agent:8080}
+      DOCKER_AGENT_KEY: ${DOCKER_AGENT_KEY:?DOCKER_AGENT_KEY is required}
+      AGENT_RELEASE_ENVELOPE_PATH: ${AGENT_RELEASE_ENVELOPE_PATH:-}
+      AGENT_RELEASE_TRUSTED_KEYS: ${AGENT_RELEASE_TRUSTED_KEYS:-}
+      AGENT_ALLOW_APPROVED_IMAGE_DOWNLOAD: ${AGENT_ALLOW_APPROVED_IMAGE_DOWNLOAD:-false}
+      AGENT_APPROVED_IMAGE_DIGEST: ${AGENT_APPROVED_IMAGE_DIGEST:-}
+      AGENT_APPROVED_IMAGE_ID: ${AGENT_APPROVED_IMAGE_ID:-}
+      AGENT_APPROVED_VERSION: ${AGENT_APPROVED_VERSION:-}
+      SSH_ONBOARDING_ALLOWED_HOSTS: ${SSH_ONBOARDING_ALLOWED_HOSTS:-}
+      DOCKER_AGENT_TIMEOUT_MINUTES: ${DOCKER_AGENT_TIMEOUT_MINUTES:-720}
+      ENGINE_PROVISIONING_API_SHARED_NETWORK: ${ENGINE_PROVISIONING_API_SHARED_NETWORK:-true}
+      PHYSICAL_SNAPSHOTS_ENABLED: ${PHYSICAL_SNAPSHOTS_ENABLED:-true}
+      PHYSICAL_SNAPSHOT_TIMEOUT_MINUTES: ${PHYSICAL_SNAPSHOT_TIMEOUT_MINUTES:-60}
+      MULTI_ENGINE_OPERATIONS_ENABLED: ${MULTI_ENGINE_OPERATIONS_ENABLED:-true}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      Setup__Token: ${Setup__Token:-${DUNCKOPS_SETUP_TOKEN:-}}
+      DOCKER_AGENT_EXTERNAL_HOST: ${DOCKER_AGENT_EXTERNAL_HOST:-}
+      MONITORING_EVENTS_SHARED_SECRET: ${MONITORING_EVENTS_SHARED_SECRET:-${Jwt__Key:?Jwt__Key is required}}
+    ports:
+      - "${API_PORT:-9000}:8080"
+    volumes:
+      - dunckops-local-backups:/backups
+    labels:
+      dunckops.managed: "true"
+    # Docker socket is intentionally not mounted by default. Use
+    # docker-compose.docker-ops.yml only for trusted single-host deployments.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  worker:
+    container_name: dunckops-worker
+    image: dunckops-worker:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.dotnet-worker
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ConnectionStrings__DefaultConnection: ${ConnectionStrings__DefaultConnection:?ConnectionStrings__DefaultConnection is required}
+      Encryption__MasterKey: ${Encryption__MasterKey:?Encryption__MasterKey is required}
+      Jwt__Key: ${Jwt__Key:?Jwt__Key is required}
+      Jwt__Issuer: ${Jwt__Issuer:-pitr}
+      Jwt__Audience: ${Jwt__Audience:-pitr}
+      DOCKER_ALLOW_ANY_CONTAINER: ${DOCKER_ALLOW_ANY_CONTAINER:-false}
+      DOCKER_AGENT_URL: ${DOCKER_AGENT_URL:-http://docker-agent:8080}
+      DOCKER_AGENT_KEY: ${DOCKER_AGENT_KEY:?DOCKER_AGENT_KEY is required}
+      AGENT_RELEASE_ENVELOPE_PATH: ${AGENT_RELEASE_ENVELOPE_PATH:-}
+      AGENT_RELEASE_TRUSTED_KEYS: ${AGENT_RELEASE_TRUSTED_KEYS:-}
+      AGENT_ALLOW_APPROVED_IMAGE_DOWNLOAD: ${AGENT_ALLOW_APPROVED_IMAGE_DOWNLOAD:-false}
+      AGENT_APPROVED_IMAGE_DIGEST: ${AGENT_APPROVED_IMAGE_DIGEST:-}
+      AGENT_APPROVED_IMAGE_ID: ${AGENT_APPROVED_IMAGE_ID:-}
+      AGENT_APPROVED_VERSION: ${AGENT_APPROVED_VERSION:-}
+      DOCKER_AGENT_TIMEOUT_MINUTES: ${DOCKER_AGENT_TIMEOUT_MINUTES:-720}
+      ENGINE_PROVISIONING_API_SHARED_NETWORK: ${ENGINE_PROVISIONING_API_SHARED_NETWORK:-true}
+      DOCKER_AGENT_EXTERNAL_HOST: ${DOCKER_AGENT_EXTERNAL_HOST:-}
+      MULTI_ENGINE_OPERATIONS_ENABLED: ${MULTI_ENGINE_OPERATIONS_ENABLED:-true}
+      PHYSICAL_SNAPSHOTS_ENABLED: ${PHYSICAL_SNAPSHOTS_ENABLED:-true}
+      PHYSICAL_SNAPSHOT_TIMEOUT_MINUTES: ${PHYSICAL_SNAPSHOT_TIMEOUT_MINUTES:-60}
+      MONITORING_EVENTS_API_URL: ${MONITORING_EVENTS_API_URL:-http://api:8080}
+      MONITORING_EVENTS_SHARED_SECRET: ${MONITORING_EVENTS_SHARED_SECRET:-${Jwt__Key:?Jwt__Key is required}}
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - dunckops-local-backups:/backups
+    labels:
+      dunckops.managed: "true"
+    restart: unless-stopped
+
+  web:
+    container_name: dunckops-web
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        VITE_API_URL: ${WEB_VITE_API_URL:-/api}
+        VITE_SQL_CLIENT_ALLOW_WRITES: ${VITE_SQL_CLIENT_ALLOW_WRITES:-false}
+        VITE_EXPERIMENTAL_SERVER_ONBOARDING: ${VITE_EXPERIMENTAL_SERVER_ONBOARDING:-true}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-5173}:80"
+    labels:
+      dunckops.managed: "true"
+    restart: unless-stopped
+
+volumes:
+  dunckops-local-backups:
+    name: dunckops-local-backups

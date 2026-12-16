@@ -1,0 +1,10 @@
+FROM docker.io/library/mongo:8.2.12@sha256:e0ce8c35124d4a9f9785532d1f268f39e9728ffa1cb38f46fa482436424c4bd3
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv \
+    && python3 -m venv /opt/mongo-python \
+    && /opt/mongo-python/bin/pip install --no-cache-dir pymongo==4.13.2 dnspython==2.8.0 \
+    && rm -rf /var/lib/apt/lists/* \
+    && mongodump --version | grep -F '100.17.0' \
+    && mongorestore --version | grep -F '100.17.0'
+COPY infra/docker/mongo-operations/runtime.py /opt/mongo-operations/runtime.py
+ENTRYPOINT ["/opt/mongo-python/bin/python", "-B", "/opt/mongo-operations/runtime.py"]

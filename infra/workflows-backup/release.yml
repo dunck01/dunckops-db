@@ -1,0 +1,285 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (e.g., v1.0.0)'
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ${{ github.repository_owner }}
+
+jobs:
+  prepare:
+    name: Prepare Release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      version_no_v: ${{ steps.version.outputs.version_no_v }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine version
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${{ github.event.inputs.version }}"
+          else
+            VERSION="${GITHUB_REF#refs/tags/}"
+          fi
+          echo "version=${VERSION}" >> $GITHUB_OUTPUT
+          echo "version_no_v=${VERSION#v}" >> $GITHUB_OUTPUT
+
+  build-artifacts:
+    name: Build Release Artifacts
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create release directory
+        run: mkdir -p release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}
+
+      - name: Copy docker-compose
+        run: |
+          cp docker-compose.yml release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/docker-compose.yml
+          cp docker-compose.prod.yml release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/docker-compose.prod.yml
+          cp docker-compose.docker-ops.yml release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/docker-compose.docker-ops.yml
+          cp docker-compose.docker-ops.prod.yml release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/docker-compose.docker-ops.prod.yml
+          cp docker-compose.local.yml release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/docker-compose.local.yml
+
+      - name: Copy env examples
+        run: |
+          cp .env.example release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/.env.example
+          cp .env.production.example release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/.env.production.example
+
+      - name: Copy experimental snapshot operations guide
+        run: |
+          mkdir -p release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/docs
+          cp Docs/physical-snapshots.md release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/docs/
+          cp Docs/{mysql,mongo}-operations.md release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/docs/
+          cp Docs/engine-operations.md release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/docs/
+          cp Docs/runtime-distribution.md release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/docs/
+          cp Docs/deployment-coordination.md release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/docs/
+
+      - name: Copy scripts
+        run: |
+          mkdir -p release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/scripts
+          cp infra/scripts/install.sh release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/scripts/install.sh
+          cp infra/scripts/update.sh release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/scripts/update.sh
+          cp infra/scripts/rollback.sh release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/scripts/rollback.sh
+          cp infra/scripts/backup-before-update.sh release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/scripts/backup-before-update.sh
+          chmod +x release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/scripts/*.sh
+
+      - name: Create README
+        run: |
+          cat > release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/README-INSTALL.md << 'EOF'
+          # DunckOps Platform - Installation Guide
+
+          ## Prerequisites
+
+          - Docker 24+
+          - Docker Compose v2+
+          - PostgreSQL 15+ (or use bundled container)
+
+          ## Quick Install (One-Liner)
+
+          ```bash
+          curl -fsSL https://get.dunckops.com/install.sh | sudo bash
+          ```
+
+          ## Manual Install
+
+          1. Copy `.env.production.example` to `.env`
+          2. Fill in or generate required local values:
+             - `DUNCKOPS_DB_PASSWORD`
+             - `LOCAL_MINIO_ACCESS_KEY`
+             - `LOCAL_MINIO_SECRET_KEY`
+             - `Encryption__MasterKey` (32+ chars)
+             - `Jwt__Key` (32+ chars)
+             - `DOCKER_AGENT_KEY` (32+ chars)
+             - `DUNCKOPS_SETUP_TOKEN` (32+ chars, used once at /setup)
+          3. Run: `docker compose -f docker-compose.prod.yml up -d`
+
+          ## Docker Operations (backup/restore)
+
+          ```bash
+          docker compose -f docker-compose.prod.yml -f docker-compose.docker-ops.prod.yml up -d
+          ```
+
+          ## Update
+
+          ```bash
+          ./scripts/backup-before-update.sh
+          ./scripts/update.sh
+          ```
+
+          ## Rollback
+
+          ```bash
+          ./scripts/rollback.sh <previous-version>
+          ```
+
+          ## Support
+
+          - Docs: https://docs.dunckops.com
+          - Email: suporte@dunckops.com
+          EOF
+
+      - name: Generate checksums
+        run: |
+          cd release/dunckops-platform-${{ needs.prepare.outputs.version_no_v }}
+          find . -type f -exec sha256sum {} \; > ../checksums.txt
+
+      - name: Create tarball
+        run: |
+          cd release
+          tar -czf dunckops-platform-${{ needs.prepare.outputs.version_no_v }}.tar.gz dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/
+          zip -r dunckops-platform-${{ needs.prepare.outputs.version_no_v }}.zip dunckops-platform-${{ needs.prepare.outputs.version_no_v }}/
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-artifacts
+          path: |
+            release/*.tar.gz
+            release/*.zip
+            release/checksums.txt
+          retention-days: 90
+
+  publish:
+    name: Publish Release
+    needs: [prepare, build-artifacts]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: release-artifacts
+          path: release/
+
+      - name: Verify experimental runtime release images
+        run: |
+          OWNER="${GITHUB_REPOSITORY_OWNER,,}"
+          VERSION="${{ needs.prepare.outputs.version_no_v }}"
+          for RUNTIME in engine-artifacts mysql-snapshot mariadb-snapshot mysql-operations mariadb-operations mongo-operations; do
+            IMAGE="${{ env.REGISTRY }}/${OWNER}/dunckops-${RUNTIME}-runtime:${VERSION}"
+            if ! docker manifest inspect "$IMAGE" > /dev/null; then
+              echo "Runtime unavailable: $IMAGE. Build/push all snapshot and operations client runtime images for this version before publishing."
+              exit 1
+            fi
+          done
+
+          for VARIANT in mysql-8.0 mysql-8.4 mariadb-10.11 mariadb-11.4; do
+            IMAGE="${{ env.REGISTRY }}/${OWNER}/dunckops-engine-copy-runtime:${VARIANT}-${VERSION}"
+            if ! docker manifest inspect "$IMAGE" > /dev/null; then
+              echo "Native copy runtime unavailable: $IMAGE. Release blocked."
+              exit 1
+            fi
+          done
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.version }}
+          name: DunckOps Platform ${{ needs.prepare.outputs.version }}
+          body: |
+            ## DunckOps Platform ${{ needs.prepare.outputs.version }}
+
+            ### Quick Install (One-Liner)
+
+            ```bash
+            curl -fsSL https://get.dunckops.com/install.sh | sudo bash
+            ```
+
+            The installer generates `DUNCKOPS_SETUP_TOKEN`; open `/setup` to create the company and the Owner.
+
+            ### Manual Installation
+            Download the tarball or zip, extract, and run `./scripts/install.sh`.
+
+            ### Docker Images
+            Images are available at:
+            - `${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/dunckops-api:${{ needs.prepare.outputs.version }}`
+            - `${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/dunckops-worker:${{ needs.prepare.outputs.version }}`
+            - `${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/dunckops-web:${{ needs.prepare.outputs.version }}`
+            - `${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/dunckops-docker-agent:${{ needs.prepare.outputs.version }}`
+            - `${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/dunckops-backup-runtime:${{ needs.prepare.outputs.version }}`
+            - `${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/dunckops-engine-artifacts-runtime:${{ needs.prepare.outputs.version_no_v }}` (MULTI opt-in)
+            - `${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/dunckops-engine-copy-runtime:mysql-8.0-${{ needs.prepare.outputs.version_no_v }}` (MULTI opt-in)
+            - `${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/dunckops-engine-copy-runtime:mysql-8.4-${{ needs.prepare.outputs.version_no_v }}` (MULTI opt-in)
+            - `${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/dunckops-engine-copy-runtime:mariadb-10.11-${{ needs.prepare.outputs.version_no_v }}` (MULTI opt-in)
+            - `${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/dunckops-engine-copy-runtime:mariadb-11.4-${{ needs.prepare.outputs.version_no_v }}` (MULTI opt-in)
+
+            ### Checksums
+            See `checksums.txt` for SHA256 verification.
+          files: |
+            release/*.tar.gz
+            release/*.zip
+            release/checksums.txt
+          draft: false
+          prerelease: ${{ contains(needs.prepare.outputs.version, '-') }}
+
+  update-distribution-repo:
+    name: Update Distribution Repo (github.io)
+    needs: [prepare, publish]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout distribution repo
+        uses: actions/checkout@v4
+        with:
+          repository: dunck01/dunck01.github.io
+          token: ${{ secrets.GH_PAT }}
+          path: dist-repo
+
+      - name: Update files in distribution repo
+        run: |
+          VERSION="${{ needs.prepare.outputs.version }}"
+          VERSION_NO_V="${{ needs.prepare.outputs.version_no_v }}"
+          
+          # Atualizar version.json
+          cat > dist-repo/version.json <<EOF
+{
+  "version": "${VERSION_NO_V}",
+  "releaseNotes": "A platform update is available! Update to enjoy the latest features and bug fixes."
+}
+EOF
+          
+          # Copiar instalador, compose files e env de exemplo atualizados
+          cp infra/scripts/install.sh dist-repo/install.sh
+          cp docker-compose.prod.yml dist-repo/docker-compose.prod.yml
+          cp docker-compose.docker-ops.prod.yml dist-repo/docker-compose.docker-ops.prod.yml
+          cp .env.production.example dist-repo/env.production.example
+          cp .env.production.example dist-repo/.env.production.example
+          mkdir -p dist-repo/docs
+          cp Docs/physical-snapshots.md dist-repo/docs/physical-snapshots.md
+          cp Docs/{mysql,mongo}-operations.md dist-repo/docs/
+          cp Docs/engine-operations.md dist-repo/docs/
+          cp Docs/runtime-distribution.md dist-repo/docs/
+          cp Docs/deployment-coordination.md dist-repo/docs/
+          mkdir -p dist-repo/scripts
+          cp infra/scripts/update.sh infra/scripts/rollback.sh infra/scripts/backup-before-update.sh dist-repo/scripts/
+
+          
+          # Configurar Git, commitar e fazer push
+          cd dist-repo
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add version.json install.sh docker-compose.prod.yml docker-compose.docker-ops.prod.yml env.production.example .env.production.example docs/physical-snapshots.md docs/engine-operations.md docs/runtime-distribution.md docs/deployment-coordination.md docs/mysql-operations.md docs/mongo-operations.md scripts/update.sh scripts/rollback.sh scripts/backup-before-update.sh
+          git diff-index --quiet HEAD || git commit -m "chore: auto-sync from main repo release ${VERSION}"
+          git push origin main
+

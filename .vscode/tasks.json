@@ -1,0 +1,28 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build-api",
+      "command": "dotnet",
+      "type": "process",
+      "args": [
+        "build",
+        "${workspaceFolder}/apps/api-dotnet/DunckOps.Api/DunckOps.Api.csproj",
+        "-nologo"
+      ],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "build-docker-agent",
+      "command": "dotnet",
+      "type": "process",
+      "args": [
+        "build",
+        "${workspaceFolder}/apps/docker-agent/DunckOps.DockerAgent.csproj",
+        "-nologo"
+      ],
+      "problemMatcher": "$msCompile"
+    }
+  ]
+}
+

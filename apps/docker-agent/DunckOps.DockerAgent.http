@@ -1,0 +1,6 @@
+@DunckOps.DockerAgent_HostAddress = http://localhost:8095
+
+GET {{DunckOps.DockerAgent_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

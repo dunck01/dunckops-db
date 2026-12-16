@@ -1,0 +1,97 @@
+# .NET Core / .NET 5+ / .NET 10
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+# Visual Studio / Visual Studio Code / Rider
+.vs/
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Build results
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+bld/
+[Bb]uild/
+
+# MSTest / NUnit / xUnit
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+*.trx
+*.VisualState.xml
+TestResult.xml
+nunit-*.xml
+
+# NuGet Packages
+*.nupkg
+*.snupkg
+*.nuget.props
+*.nuget.targets
+
+# Logs
+*.log
+artifacts/demo/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Node.js
+node_modules/
+dist/
+coverage/
+**/graphify-out/cache/
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+
+# Environment variables
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# Release artifacts (offline bundles exceed GitHub's 100 MB limit)
+release-artifacts/
+
+# Compiled binaries and dynamic libraries
+*.dll
+*.exe
+*.pdb
+*.out
+*.app
+*.so
+*.dylib
+
+# Test artifacts & results
+artifacts/
+test-results/
+docker-compose.e2e.local.yml
+
+# Local homologation evidence and disposable investigation helpers
+/homolog-evidence/
+/Docs/planning/*.local.md
+/infra/scripts/inspect-job.mjs
+/infra/scripts/patch-flows.mjs
+/test-input.txt
+
+# Private certificate containers must remain outside publication.
+*.pfx
+*.p12
+
+# Generated locally (regenerate with pnpm graphify:*)
+graphify-out*/
+# Local validation/test evidence
+artifacts/

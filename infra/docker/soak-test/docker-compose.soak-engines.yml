@@ -1,0 +1,213 @@
+name: dunckops-soak-cluster
+
+services:
+  # 1. PostgreSQL (PITR & WAL Archiving - Perfil Compacto 30-100MB)
+  soak-postgres:
+    container_name: soak-postgres
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: soak_user
+      POSTGRES_PASSWORD: SoakPass@2026
+      POSTGRES_DB: soak_postgres
+    command: >
+      postgres 
+        -c wal_level=replica 
+        -c archive_mode=on 
+        -c archive_command='/bin/true' 
+        -c max_wal_senders=10 
+        -c max_replication_slots=10
+        -c shared_buffers=64MB
+        -c work_mem=4MB
+        -c max_connections=30
+    ports:
+      - "15432:5432"
+    volumes:
+      - soak-postgres-data:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U soak_user -d soak_postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - soak-net
+
+  # 2. MySQL (Binlog ROW & GTID - Otimizado para 30-100MB)
+  soak-mysql:
+    container_name: soak-mysql
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: SoakRoot@2026
+      MYSQL_USER: soak_user
+      MYSQL_PASSWORD: SoakPass@2026
+      MYSQL_DATABASE: soak_mysql
+    command: >
+      mysqld 
+        --server-id=101 
+        --log-bin=mysql-bin 
+        --binlog-format=ROW 
+        --binlog-row-image=FULL 
+        --gtid-mode=ON 
+        --enforce-gtid-consistency=ON 
+        --default-authentication-plugin=mysql_native_password
+        --performance-schema=OFF
+        --innodb-buffer-pool-size=64M
+        --max-connections=30
+    ports:
+      - "13306:3306"
+    volumes:
+      - soak-mysql-data:/var/lib/mysql
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "soak_user", "-pSoakPass@2026"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - soak-net
+
+  # 3. MariaDB (Binlog ROW - Otimizado para 30-100MB)
+  soak-mariadb:
+    container_name: soak-mariadb
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: SoakRoot@2026
+      MARIADB_USER: soak_user
+      MARIADB_PASSWORD: SoakPass@2026
+      MARIADB_DATABASE: soak_mariadb
+    command: >
+      mariadbd 
+        --server-id=102 
+        --log-bin=mariadb-bin 
+        --binlog-format=ROW
+        --performance-schema=OFF
+        --innodb-buffer-pool-size=64M
+        --max-connections=30
+    ports:
+      - "13307:3306"
+    volumes:
+      - soak-mariadb-data:/var/lib/mysql
+    deploy:
+      resources:
+        limits:
+          memory: 320M
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - soak-net
+
+  # 4. MongoDB (Replica Set rs0 com Oplog - WiredTiger 256MB Cache)
+  soak-mongo:
+    container_name: soak-mongo
+    image: mongo:8.0
+    restart: unless-stopped
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - soak-mongo-data:/data/db
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - soak-net
+
+  # Inicializador automático do Replica Set do MongoDB
+  soak-mongo-init:
+    container_name: soak-mongo-init
+    image: mongo:8.0
+    depends_on:
+      soak-mongo:
+        condition: service_healthy
+    networks:
+      - soak-net
+    restart: "no"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        until mongosh --host soak-mongo:27017 --eval 'rs.status().ok' | grep -q '1'; do
+          echo 'Inicializando Replica Set rs0 no MongoDB...'
+          mongosh --host soak-mongo:27017 --eval 'rs.initiate({_id: "rs0", members: [{_id: 0, host: "soak-mongo:27017"}]})' || true
+          sleep 2
+        done
+        echo 'MongoDB Replica Set rs0 ativo com Oplog pronto!'
+
+  # 5. Populador Contínuo Multi-Engine (Ciclo de 45 segundos)
+  soak-populator:
+    container_name: soak-populator
+    build:
+      context: .
+      dockerfile: Dockerfile.populator
+    restart: always
+    depends_on:
+      soak-postgres:
+        condition: service_healthy
+      soak-mysql:
+        condition: service_healthy
+      soak-mariadb:
+        condition: service_healthy
+      soak-mongo-init:
+        condition: service_completed_successfully
+    environment:
+      INTERVAL_SECONDS: "45"
+      POSTGRES_HOST: "soak-postgres"
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: "soak_user"
+      POSTGRES_PASSWORD: "SoakPass@2026"
+      POSTGRES_DB: "soak_postgres"
+
+      MYSQL_HOST: "soak-mysql"
+      MYSQL_PORT: "3306"
+      MYSQL_USER: "soak_user"
+      MYSQL_PASSWORD: "SoakPass@2026"
+      MYSQL_DB: "soak_mysql"
+
+      MARIADB_HOST: "soak-mariadb"
+      MARIADB_PORT: "3306"
+      MARIADB_USER: "soak_user"
+      MARIADB_PASSWORD: "SoakPass@2026"
+      MARIADB_DB: "soak_mariadb"
+
+      MONGO_URI: "mongodb://soak-mongo:27017/soak_mongo?replicaSet=rs0&directConnection=true"
+
+
+
+      LOG_FILE_PATH: "/var/log/dunckops/soak-populator.jsonl"
+    volumes:
+      - soak-populator-logs:/var/log/dunckops
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    networks:
+      - soak-net
+
+volumes:
+  soak-postgres-data:
+  soak-mysql-data:
+  soak-mariadb-data:
+  soak-mongo-data:
+  soak-populator-logs:
+
+networks:
+  soak-net:
+    name: dunckops-soak-net

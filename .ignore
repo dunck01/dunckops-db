@@ -1,0 +1,8 @@
+# Excluded from AI/ripgrep searches only (still versioned in git). Open explicitly when needed.
+**/Migrations/*.Designer.cs
+**/Migrations/*ModelSnapshot.cs
+pnpm-lock.yaml
+graphify-out*/
+**/*.png
+**/*.jpg
+**/*.webp

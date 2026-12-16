@@ -1,0 +1,15 @@
+FROM node:22-alpine
+
+WORKDIR /app
+
+RUN apk add --no-cache curl ca-certificates
+
+COPY package.json ./
+RUN npm install --omit=dev --no-audit --no-fund
+
+COPY populator.mjs ./
+
+# Diretório de persistência de logs
+RUN mkdir -p /var/log/dunckops
+
+CMD ["node", "populator.mjs"]

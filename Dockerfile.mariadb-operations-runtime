@@ -1,0 +1,10 @@
+FROM docker.io/library/mariadb:11.4.13@sha256:1292844148b311e4ed4300022a996d39083f415a963e970cf47cad1b3b18e3a6
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends python3 \
+    && rm -rf /var/lib/apt/lists/* \
+    && mariadb-backup --version 2>&1 | grep -F '11.4.13-MariaDB'
+COPY infra/docker/physical-snapshots/entrypoint.py /opt/mysql-operations/physical_snapshot.py
+COPY infra/docker/mysql-operations/entrypoint.py /opt/mysql-operations/entrypoint.py
+COPY infra/docker/mysql-operations/logs.py /opt/mysql-operations/logs.py
+RUN python3 -m py_compile /opt/mysql-operations/entrypoint.py /opt/mysql-operations/logs.py
+ENTRYPOINT ["python3", "-B", "/opt/mysql-operations/entrypoint.py", "mariadb"]

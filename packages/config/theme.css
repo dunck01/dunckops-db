@@ -1,0 +1,39 @@
+:root {
+  --app-primary-50: oklch(0.96 0.06 269.41);
+  --app-primary-100: oklch(0.92 0.10 269.41);
+  --app-primary-200: oklch(0.86 0.16 269.41);
+  --app-primary-300: oklch(0.78 0.22 269.41);
+  --app-primary-400: oklch(0.72 0.28 269.41);
+  --app-primary-500: oklch(0.63 0.27 269.41);
+  --app-primary-600: oklch(0.53 0.258 269.41);
+  --app-primary-700: oklch(0.45 0.22 269.41);
+  --app-primary-900: oklch(0.22 0.12 269.41);
+}
+
+@theme {
+  --color-background: oklch(0.12 0.01 250);
+  --color-foreground: oklch(0.95 0.01 250);
+  --color-surface: oklch(0.16 0.012 250);
+  --color-surface-raised: oklch(0.2 0.014 250);
+  --color-surface-muted: oklch(0.24 0.018 250);
+  --color-border: oklch(0.28 0.02 250);
+  --color-muted: oklch(0.7 0.02 250);
+
+  --color-primary-50: var(--app-primary-50);
+  --color-primary-100: var(--app-primary-100);
+  --color-primary-200: var(--app-primary-200);
+  --color-primary-300: var(--app-primary-300);
+  --color-primary-400: var(--app-primary-400);
+  --color-primary-500: var(--app-primary-500);
+  --color-primary-600: var(--app-primary-600);
+  --color-primary-700: var(--app-primary-700);
+  --color-primary-900: var(--app-primary-900);
+
+  --color-accent-cyan: oklch(0.75 0.25 220);
+  --color-accent-pink: oklch(0.75 0.3 340);
+
+  --color-status-healthy: #10b981;
+  --color-status-warning: #f59e0b;
+  --color-status-critical: #ef4444;
+  --color-status-unknown: #9ca3af;
+}

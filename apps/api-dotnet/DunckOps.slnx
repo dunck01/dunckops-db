@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="DunckOps.Api/DunckOps.Api.csproj" />
+  <Project Path="DunckOps.Api.Tests/DunckOps.Api.Tests.csproj" />
+  <Project Path="DunckOps.Application/DunckOps.Application.csproj" />
+  <Project Path="DunckOps.Application.Tests/DunckOps.Application.Tests.csproj" />
+  <Project Path="DunckOps.Domain/DunckOps.Domain.csproj" />
+  <Project Path="DunckOps.Infrastructure.Tests/DunckOps.Infrastructure.Tests.csproj" />
+  <Project Path="DunckOps.Infrastructure/DunckOps.Infrastructure.csproj" />
+  <Project Path="DunckOps.Worker/DunckOps.Worker.csproj" />
+</Solution>

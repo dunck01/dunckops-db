@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>disable</Nullable>
+    <NoWarn>$(NoWarn);NU1903;CS8618</NoWarn>
+  </PropertyGroup>
+</Project>

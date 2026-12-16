@@ -1,0 +1,183 @@
+@import "@dunckops/config/theme.css";
+@import "tailwindcss";
+
+:root {
+  --app-primary-50: oklch(0.96 0.06 269.41);
+  --app-primary-100: oklch(0.92 0.10 269.41);
+  --app-primary-200: oklch(0.86 0.16 269.41);
+  --app-primary-300: oklch(0.78 0.22 269.41);
+  --app-primary-400: oklch(0.72 0.28 269.41);
+  --app-primary-500: oklch(0.63 0.27 269.41);
+  --app-primary-600: oklch(0.53 0.258 269.41);
+  --app-primary-700: oklch(0.45 0.22 269.41);
+  --app-primary-900: oklch(0.22 0.12 269.41);
+}
+
+body {
+  min-width: 320px;
+  font-family: "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  background:
+    linear-gradient(90deg, rgba(129, 140, 248, 0.035) 1px, transparent 1px),
+    linear-gradient(rgba(129, 140, 248, 0.028) 1px, transparent 1px),
+    radial-gradient(circle at 100% 0%, rgba(55, 220, 190, 0.1), transparent 36rem),
+    #080a14;
+  background-size: 36px 36px, 36px 36px, auto, auto;
+  background-attachment: fixed;
+  color: #e7ede4;
+}
+
+* {
+  scrollbar-color: color-mix(in oklch, var(--app-primary-500) 52%, transparent) rgba(255, 255, 255, 0.05);
+}
+
+::selection {
+  background: color-mix(in oklch, var(--app-primary-500) 48%, transparent);
+  color: white;
+}
+
+button:not(:disabled),
+a[href],
+[role="button"]:not([aria-disabled="true"]),
+select:not(:disabled),
+input[type="checkbox"]:not(:disabled),
+input[type="radio"]:not(:disabled) {
+  cursor: pointer;
+}
+
+.glass-panel {
+  border: 1px solid rgba(129, 140, 248, 0.18);
+  background:
+    linear-gradient(90deg, rgba(129, 140, 248, 0.035) 1px, transparent 1px),
+    linear-gradient(rgba(129, 140, 248, 0.025) 1px, transparent 1px),
+    #0f172a;
+  background-size: 18px 18px;
+  box-shadow: inset 3px 0 0 rgba(129, 140, 248, 0.36), 0 18px 48px rgba(0, 0, 0, 0.22);
+}
+
+.text-gradient-tech {
+  color: var(--color-primary-400);
+}
+
+.ops-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+.ops-shell::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(129, 140, 248, 0.015) 3px 4px);
+  mask-image: linear-gradient(to bottom, black, transparent 82%);
+}
+
+.ops-sidebar {
+  background: #0b1020 !important;
+  box-shadow: 14px 0 38px rgba(0, 0, 0, 0.24);
+}
+
+.ops-command-bar {
+  background: rgba(11, 16, 32, 0.92) !important;
+  backdrop-filter: blur(12px);
+}
+
+.ops-main {
+  position: relative;
+}
+
+.ops-main::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(129, 140, 248, 0.72) 18%, rgba(56, 189, 248, 0.72) 76%, transparent);
+}
+
+.ops-nav-active {
+  position: relative;
+  box-shadow: inset 3px 0 0 #818cf8;
+}
+
+.ops-eyebrow {
+  color: #a5b4fc;
+  font-family: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.ops-hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(129, 140, 248, 0.36);
+  border-radius: 0.25rem;
+  padding: 1.75rem;
+  background:
+    linear-gradient(90deg, rgba(129, 140, 248, 0.1) 1px, transparent 1px),
+    linear-gradient(rgba(129, 140, 248, 0.08) 1px, transparent 1px),
+    linear-gradient(105deg, rgba(99, 102, 241, 0.12), transparent 45%),
+    #0f172a;
+  background-size: 24px 24px, 24px 24px, auto, auto;
+}
+
+.ops-hero::after {
+  content: "";
+  position: absolute;
+  right: -2rem;
+  top: -6rem;
+  width: 16rem;
+  height: 16rem;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 0.25rem;
+  transform: rotate(24deg);
+  box-shadow: 0 0 0 2rem rgba(56, 189, 248, 0.045), 0 0 0 5rem rgba(129, 140, 248, 0.025);
+  pointer-events: none;
+}
+
+.ops-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+.ops-signal {
+  border: 1px solid rgba(129, 140, 248, 0.42);
+  background: rgba(99, 102, 241, 0.12);
+  color: #dbeafe;
+  font-family: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+}
+
+.ops-data {
+  font-family: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.ops-login-screen {
+  background:
+    linear-gradient(90deg, rgba(129, 140, 248, 0.045) 1px, transparent 1px),
+    linear-gradient(rgba(129, 140, 248, 0.04) 1px, transparent 1px),
+    radial-gradient(circle at 88% 8%, rgba(55, 220, 190, 0.13), transparent 28rem),
+    #080a14;
+  background-size: 32px 32px, 32px 32px, auto, auto;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.3s ease-out forwards;
+  will-change: opacity, transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in {
+    animation: none;
+    opacity: 1;
+  }
+}

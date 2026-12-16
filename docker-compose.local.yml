@@ -1,0 +1,332 @@
+name: dunckops-platform
+
+services:
+  dunckops-db:
+    image: postgres:17-alpine
+    container_name: dunckops-postgres
+    environment:
+      POSTGRES_DB: pitr
+      POSTGRES_USER: pitr
+      POSTGRES_PASSWORD: ${LOCAL_CONTROL_DB_PASSWORD:?LOCAL_CONTROL_DB_PASSWORD is required}
+    volumes:
+      - dunckops-db-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${LOCAL_CONTROL_DB_PORT:-54329}:5432"
+    labels:
+      dunckops.managed: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pitr -d pitr"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  minio:
+    container_name: dunckops-minio
+    image: cgr.dev/chainguard/minio@sha256:4692462f35d97d7e82c30371d82f057703c5d9489bcae726010594c812f2d285
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${LOCAL_MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${LOCAL_MINIO_SECRET_KEY:-minioadmin123}
+    volumes:
+      - minio-data:/data
+    ports:
+      - "127.0.0.1:${LOCAL_MINIO_API_PORT:-9002}:9000"
+      - "127.0.0.1:${LOCAL_MINIO_CONSOLE_PORT:-9001}:9001"
+    labels:
+      dunckops.managed: "true"
+    restart: unless-stopped
+
+  minio-init:
+    container_name: dunckops-minio-init
+    image: cgr.dev/chainguard/minio-client@sha256:a552f9a01603b3db647712ae056e8bb4c04800365707f5bd4abffa05c9e4198e
+    depends_on:
+      minio:
+        condition: service_started
+    environment:
+      MINIO_ROOT_USER: ${LOCAL_MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${LOCAL_MINIO_SECRET_KEY:-minioadmin123}
+      LOCAL_MINIO_BUCKET: ${LOCAL_MINIO_BUCKET:-pitr-local}
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD; do sleep 2; done &&
+      until mc ready local; do sleep 2; done &&
+      mc mb --ignore-existing local/$$LOCAL_MINIO_BUCKET
+      "
+    labels:
+      dunckops.managed: "true"
+    restart: "no"
+
+  postgres-demo:
+    container_name: dunckops-postgres-demo
+    image: ${POSTGRES_DEMO_IMAGE:-postgres:17-alpine}
+    environment:
+      POSTGRES_DB: demo
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    labels:
+      dunckops.managed: "true"
+      dunckops.role: "postgres-demo"
+      pitr.managed: "true"
+    volumes:
+      - postgres-demo-data:/var/lib/postgresql/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${LOCAL_DEMO_DB_PORT:-54330}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d demo"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  docker-agent:
+    container_name: dunckops-docker-agent
+    build:
+      context: ./apps/docker-agent
+      dockerfile: Dockerfile
+    environment:
+      PORT: ${DOCKER_AGENT_CONTAINER_PORT:-8080}
+      ASPNETCORE_ENVIRONMENT: Development
+      AGENT_KEY: ${DOCKER_AGENT_KEY:?DOCKER_AGENT_KEY is required}
+      DOCKER_ALLOW_ANY_CONTAINER: "false"
+      POSTGRES_RUNTIME_IMAGE_PREFIX: ${POSTGRES_RUNTIME_IMAGE_PREFIX:-dunckops-postgres-runtime}
+      BACKUP_RUNTIME_IMAGE: ${BACKUP_RUNTIME_IMAGE:-dunckops-backup-runtime:latest}
+      PHYSICAL_SNAPSHOTS_ENABLED: ${PHYSICAL_SNAPSHOTS_ENABLED:-true}
+      PHYSICAL_SNAPSHOT_TIMEOUT_MINUTES: ${PHYSICAL_SNAPSHOT_TIMEOUT_MINUTES:-60}
+      MULTI_ENGINE_OPERATIONS_ENABLED: ${MULTI_ENGINE_OPERATIONS_ENABLED:-true}
+      ENGINE_ARTIFACTS_RUNTIME_IMAGE: ${ENGINE_ARTIFACTS_RUNTIME_IMAGE:-dunckops-engine-artifacts-runtime:development}
+      ENGINE_PROVISIONING_BIND_ADDRESS: ${ENGINE_PROVISIONING_BIND_ADDRESS:-127.0.0.1}
+      ENGINE_PROVISIONING_ALLOW_IMAGE_PULL: ${ENGINE_PROVISIONING_ALLOW_IMAGE_PULL:-true}
+      ENGINE_COPY_RUNTIME_IMAGE_PREFIX: ${ENGINE_COPY_RUNTIME_IMAGE_PREFIX:-dunckops-engine-copy-runtime}
+      ENGINE_COPY_RUNTIME_VERSION: ${ENGINE_COPY_RUNTIME_VERSION:-}
+      ENGINE_PROVISIONING_NETWORK: ${ENGINE_PROVISIONING_NETWORK:-${BACKUP_RUNTIME_NETWORK:-dunckops-platform_default}}
+      CASSANDRA_SERVER_IMAGE: ${CASSANDRA_SERVER_IMAGE:-}
+      CASSANDRA_PROVISIONING_MAX_HEAP_MB: ${CASSANDRA_PROVISIONING_MAX_HEAP_MB:-1024}
+      MYSQL_OPERATIONS_RUNTIME_IMAGE: ${MYSQL_OPERATIONS_RUNTIME_IMAGE:-dunckops-mysql-operations-runtime:development}
+      MARIADB_OPERATIONS_RUNTIME_IMAGE: ${MARIADB_OPERATIONS_RUNTIME_IMAGE:-dunckops-mariadb-operations-runtime:development}
+      MONGO_OPERATIONS_RUNTIME_IMAGE: ${MONGO_OPERATIONS_RUNTIME_IMAGE:-dunckops-mongo-operations-runtime:development}
+      CASSANDRA_OPERATIONS_RUNTIME_IMAGE: ${CASSANDRA_OPERATIONS_RUNTIME_IMAGE:-dunckops-cassandra-operations-runtime:development}
+      CASSANDRA_COMMITLOG_ARCHIVE_MAX_MB: ${CASSANDRA_COMMITLOG_ARCHIVE_MAX_MB:-4096}
+      MYSQL_RESTORE_SERVER_IMAGE: ${MYSQL_RESTORE_SERVER_IMAGE:-mysql:8.4.11}
+      MARIADB_RESTORE_SERVER_IMAGE: ${MARIADB_RESTORE_SERVER_IMAGE:-mariadb:11.4.13}
+      MYSQL_SNAPSHOT_RUNTIME_IMAGE: ${MYSQL_SNAPSHOT_RUNTIME_IMAGE:-dunckops-mysql-snapshot-runtime:development}
+      MARIADB_SNAPSHOT_RUNTIME_IMAGE: ${MARIADB_SNAPSHOT_RUNTIME_IMAGE:-dunckops-mariadb-snapshot-runtime:development}
+      DUNCKOPS_LOCAL_BACKUP_VOLUME: ${DUNCKOPS_LOCAL_BACKUP_VOLUME:-dunckops-local-backups}
+      BACKUP_RUNTIME_NETWORK: ${BACKUP_RUNTIME_NETWORK:-dunckops-platform_default}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - dunckops-local-backups:/backups:ro
+    ports:
+      - "127.0.0.1:${DOCKER_AGENT_HOST_PORT:-9011}:${DOCKER_AGENT_CONTAINER_PORT:-8080}"
+    labels:
+      dunckops.managed: "true"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'wget -qO- --header="X-Agent-Key: $$AGENT_KEY" http://127.0.0.1:${DOCKER_AGENT_CONTAINER_PORT:-8080}/health || exit 1',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  backup-runtime:
+    container_name: dunckops-backup-runtime
+    image: ${BACKUP_RUNTIME_IMAGE:-dunckops-backup-runtime:latest}
+    build:
+      context: .
+      dockerfile: Dockerfile.backup-runtime
+    labels:
+      dunckops.managed: "true"
+
+  mysql-snapshot-runtime:
+    image: ${MYSQL_SNAPSHOT_RUNTIME_IMAGE:-dunckops-mysql-snapshot-runtime:development}
+    build:
+      context: .
+      dockerfile: Dockerfile.mysql-snapshot-runtime
+    profiles: [tools]
+
+  mariadb-snapshot-runtime:
+    image: ${MARIADB_SNAPSHOT_RUNTIME_IMAGE:-dunckops-mariadb-snapshot-runtime:development}
+    build:
+      context: .
+      dockerfile: Dockerfile.mariadb-snapshot-runtime
+    profiles: [tools]
+
+  mysql-operations-runtime:
+    image: ${MYSQL_OPERATIONS_RUNTIME_IMAGE:-dunckops-mysql-operations-runtime:development}
+    build:
+      context: .
+      dockerfile: Dockerfile.mysql-operations-runtime
+    profiles: [tools]
+
+  mariadb-operations-runtime:
+    image: ${MARIADB_OPERATIONS_RUNTIME_IMAGE:-dunckops-mariadb-operations-runtime:development}
+    build:
+      context: .
+      dockerfile: Dockerfile.mariadb-operations-runtime
+    profiles: [tools]
+
+  mongo-operations-runtime:
+    image: ${MONGO_OPERATIONS_RUNTIME_IMAGE:-dunckops-mongo-operations-runtime:development}
+    build:
+      context: .
+      dockerfile: Dockerfile.mongo-operations-runtime
+    profiles: [tools]
+
+  cassandra-operations-runtime:
+    image: ${CASSANDRA_OPERATIONS_RUNTIME_IMAGE:-dunckops-cassandra-operations-runtime:development}
+    build:
+      context: .
+      dockerfile: Dockerfile.cassandra-operations-runtime
+    profiles: [tools]
+
+  mysql-restore-server:
+    image: ${MYSQL_RESTORE_SERVER_IMAGE:-mysql:8.4.11}
+    entrypoint: ["true"]
+    profiles: [tools]
+
+  mariadb-restore-server:
+    image: ${MARIADB_RESTORE_SERVER_IMAGE:-mariadb:11.4.13}
+    entrypoint: ["true"]
+    profiles: [tools]
+
+  engine-artifacts-runtime:
+    image: ${ENGINE_ARTIFACTS_RUNTIME_IMAGE:-dunckops-engine-artifacts-runtime:development}
+    build:
+      context: .
+      dockerfile: Dockerfile.engine-artifacts-runtime
+    profiles: [tools]
+
+  engine-copy-mysql-8-0:
+    image: ${ENGINE_COPY_RUNTIME_IMAGE_PREFIX:-dunckops-engine-copy-runtime}:mysql-8.0${ENGINE_COPY_RUNTIME_VERSION:+-${ENGINE_COPY_RUNTIME_VERSION}}
+    build:
+      context: .
+      dockerfile: Dockerfile.engine-copy-runtime
+      args:
+        ENGINE_IMAGE: mysql:8.0.46
+    profiles: [tools]
+
+  engine-copy-mysql-8-4:
+    image: ${ENGINE_COPY_RUNTIME_IMAGE_PREFIX:-dunckops-engine-copy-runtime}:mysql-8.4${ENGINE_COPY_RUNTIME_VERSION:+-${ENGINE_COPY_RUNTIME_VERSION}}
+    build:
+      context: .
+      dockerfile: Dockerfile.engine-copy-runtime
+      args:
+        ENGINE_IMAGE: mysql:8.4.11
+    profiles: [tools]
+
+  engine-copy-mariadb-10-11:
+    image: ${ENGINE_COPY_RUNTIME_IMAGE_PREFIX:-dunckops-engine-copy-runtime}:mariadb-10.11${ENGINE_COPY_RUNTIME_VERSION:+-${ENGINE_COPY_RUNTIME_VERSION}}
+    build:
+      context: .
+      dockerfile: Dockerfile.engine-copy-runtime
+      args:
+        ENGINE_IMAGE: mariadb:10.11.19
+    profiles: [tools]
+
+  engine-copy-mariadb-11-4:
+    image: ${ENGINE_COPY_RUNTIME_IMAGE_PREFIX:-dunckops-engine-copy-runtime}:mariadb-11.4${ENGINE_COPY_RUNTIME_VERSION:+-${ENGINE_COPY_RUNTIME_VERSION}}
+    build:
+      context: .
+      dockerfile: Dockerfile.engine-copy-runtime
+      args:
+        ENGINE_IMAGE: mariadb:11.4.13
+    profiles: [tools]
+
+  api:
+    image: dunckops-api:latest
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      MULTI_ENGINE_OPERATIONS_ENABLED: ${MULTI_ENGINE_OPERATIONS_ENABLED:-true}
+      ConnectionStrings__DefaultConnection: Host=dunckops-db;Port=5432;Database=pitr;Username=pitr;Password=${LOCAL_CONTROL_DB_PASSWORD:?LOCAL_CONTROL_DB_PASSWORD is required}
+      Encryption__MasterKey: ${Encryption__MasterKey:-dev-only-encryption-master-key-32c}
+      Jwt__Key: ${Jwt__Key:-dev-only-jwt-secret-change-me-32chars}
+      DOCKER_OPERATIONS_ENABLED: "true"
+      DOCKER_ALLOW_ANY_CONTAINER: "false"
+      DOCKER_AGENT_URL: http://docker-agent:8080
+      DOCKER_AGENT_KEY: ${DOCKER_AGENT_KEY:?DOCKER_AGENT_KEY is required}
+      DOCKER_AGENT_EXTERNAL_HOST: ${DOCKER_AGENT_EXTERNAL_HOST:-}
+      LOCAL_ENVIRONMENT_ENABLED: "true"
+      LOCAL_MINIO_ENDPOINT: http://minio:9000
+      LOCAL_MINIO_EXTERNAL_ENDPOINT: http://localhost:${LOCAL_MINIO_API_PORT:-9002}
+      LOCAL_MINIO_BUCKET: ${LOCAL_MINIO_BUCKET:-pitr-local}
+      LOCAL_MINIO_ACCESS_KEY: ${LOCAL_MINIO_ACCESS_KEY:-minioadmin}
+      LOCAL_MINIO_SECRET_KEY: ${LOCAL_MINIO_SECRET_KEY:-minioadmin123}
+      LOCAL_POSTGRES_DEMO_HOST: postgres-demo
+      LOCAL_POSTGRES_DEMO_PORT: "5432"
+      LOCAL_POSTGRES_DEMO_DATABASE: demo
+      LOCAL_POSTGRES_DEMO_USER: postgres
+      LOCAL_POSTGRES_DEMO_PASSWORD: postgres
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@dunckops.local}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?SEED_ADMIN_PASSWORD is required for the local test account}
+      BACKUP_RUNTIME_IMAGE: ${BACKUP_RUNTIME_IMAGE:-dunckops-backup-runtime:latest}
+      CORS_ORIGINS: http://localhost:${WEB_PORT:-5173}
+    depends_on:
+      dunckops-db:
+        condition: service_healthy
+      postgres-demo:
+        condition: service_healthy
+      minio:
+        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
+      docker-agent:
+        condition: service_healthy
+    volumes:
+      - dunckops-local-backups:/backups
+    ports:
+      - "${API_PORT:-9000}:8080"
+
+  worker:
+    image: dunckops-worker:latest
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Host=dunckops-db;Port=5432;Database=pitr;Username=pitr;Password=${LOCAL_CONTROL_DB_PASSWORD:?LOCAL_CONTROL_DB_PASSWORD is required}
+      Encryption__MasterKey: ${Encryption__MasterKey:-dev-only-encryption-master-key-32c}
+      Jwt__Key: ${Jwt__Key:-dev-only-jwt-secret-change-me-32chars}
+      DOCKER_OPERATIONS_ENABLED: "true"
+      DOCKER_ALLOW_ANY_CONTAINER: "false"
+      DOCKER_AGENT_URL: http://docker-agent:8080
+      DOCKER_AGENT_KEY: ${DOCKER_AGENT_KEY:?DOCKER_AGENT_KEY is required}
+      DOCKER_AGENT_EXTERNAL_HOST: ${DOCKER_AGENT_EXTERNAL_HOST:-}
+      BACKUP_RUNTIME_IMAGE: ${BACKUP_RUNTIME_IMAGE:-dunckops-backup-runtime:latest}
+    depends_on:
+      dunckops-db:
+        condition: service_healthy
+      api:
+        condition: service_started
+      docker-agent:
+        condition: service_healthy
+    volumes:
+      - dunckops-local-backups:/backups
+
+  web:
+    build:
+      args:
+        VITE_API_URL: /api/v1
+        VITE_SQL_CLIENT_ALLOW_WRITES: ${VITE_SQL_CLIENT_ALLOW_WRITES:-false}
+    depends_on:
+      api:
+        condition: service_started
+
+volumes:
+  dunckops-db-data:
+    name: dunckops-db-data
+    labels:
+      dunckops.managed: "true"
+  postgres-demo-data:
+    name: dunckops-postgres-demo-data
+    labels:
+      dunckops.managed: "true"
+  minio-data:
+    name: dunckops-minio-data
+    labels:
+      dunckops.managed: "true"
+  dunckops-local-backups:
+    name: dunckops-local-backups
+    labels:
+      dunckops.managed: "true"

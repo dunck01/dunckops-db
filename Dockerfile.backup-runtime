@@ -1,0 +1,30 @@
+FROM docker.io/library/debian:12-slim
+
+ARG APP_VERSION=unknown
+ARG WALG_VERSION=3.0.3
+ARG TARGETARCH
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl gnupg lsb-release tar bash \
+    && sh -c 'echo "deb http://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list' \
+    && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor -o /etc/apt/trusted.gpg.d/postgresql.gpg \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client-17 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN set -eux; \
+    arch="${TARGETARCH:-amd64}"; \
+    case "$arch" in \
+      amd64) walg_asset="wal-g-pg-ubuntu-20.04-amd64" ;; \
+      arm64) walg_asset="wal-g-pg-ubuntu20.04-aarch64" ;; \
+      *) echo "Unsupported architecture: $arch" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL "https://github.com/wal-g/wal-g/releases/download/v${WALG_VERSION}/${walg_asset}.tar.gz" -o /tmp/wal-g.tar.gz; \
+    tar -xzf /tmp/wal-g.tar.gz -C /tmp; \
+    mv "/tmp/${walg_asset}" /usr/local/bin/wal-g; \
+    chmod +x /usr/local/bin/wal-g; \
+    rm -f /tmp/wal-g.tar.gz
+
+LABEL org.opencontainers.image.version=${APP_VERSION}
+ENTRYPOINT ["/bin/sh", "-lc"]
+CMD ["wal-g --version"]

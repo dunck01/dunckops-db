@@ -1,0 +1,46 @@
+using System.Threading.Tasks;
+using DunckOps.Application.Common.Utils;
+using DunckOps.Application.Commands.ControlPlane;
+using DunckOps.Application.Queries.ControlPlane;
+using MediatR;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace DunckOps.Api.Endpoints;
+
+public class SystemEndpoints : IEndpoint
+{
+    public record UpdateRequest(string TargetVersion);
+    public void MapEndpoint(IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/v1/system").WithTags("System").RequireAuthorization();
+
+        group.MapGet("/version", () => Results.Ok(new { version = AppVersionResolver.GetCurrentVersion() }));
+
+        group.MapGet("/engine-surface", async (IMediator mediator, HttpContext context) =>
+            Results.Ok(await mediator.Send(new GetEngineSurfaceQuery(), context.RequestAborted)));
+
+        group.MapGet("/update-status", async (IMediator mediator, HttpContext context) =>
+        {
+            var companyId = EndpointClaims.GetCompanyId(context);
+            var userId = EndpointClaims.GetUserId(context);
+
+            var query = new GetUpdateStatusQuery(companyId, userId);
+            var result = await mediator.Send(query);
+
+            return Results.Ok(result);
+        });
+
+        group.MapPost("/update", async (UpdateRequest request, IMediator mediator, HttpContext context) =>
+        {
+            var companyId = EndpointClaims.GetCompanyId(context);
+            var userId = EndpointClaims.GetUserId(context);
+
+            var command = new TriggerSystemUpdateCommand(companyId, userId, request.TargetVersion);
+            var result = await mediator.Send(command, context.RequestAborted);
+
+            return Results.Accepted(value: result);
+        }).RequireRateLimiting("sensitive");
+    }
+}

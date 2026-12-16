@@ -1,0 +1,4 @@
+FROM docker.io/library/python:3.12-slim-bookworm
+COPY infra/docker/engine-artifacts/runtime.py /opt/engine-artifacts/runtime.py
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+ENTRYPOINT ["python3", "-B", "/opt/engine-artifacts/runtime.py"]

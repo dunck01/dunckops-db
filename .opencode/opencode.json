@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugin": [
+    "opencode-antigravity-auth@latest"
+  ],
+  "permission": {
+    "skill": {
+      "browser-e2e": "allow",
+      "self-hosted-recovery": "allow",
+      "postgres-load": "allow"
+    }
+  }
+}

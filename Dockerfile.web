@@ -1,0 +1,39 @@
+FROM docker.io/library/node:22-alpine AS builder
+WORKDIR /app
+
+RUN corepack enable && corepack prepare pnpm@10 --activate
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/config/package.json packages/config/
+COPY packages/contracts/package.json packages/contracts/
+COPY apps/web/package.json apps/web/
+
+RUN pnpm fetch --frozen-lockfile
+RUN pnpm install --frozen-lockfile --offline
+
+COPY packages/config packages/config
+COPY packages/contracts/src packages/contracts/src
+COPY apps/web/src apps/web/src
+COPY apps/web/public apps/web/public
+COPY apps/web/index.html apps/web/
+COPY apps/web/tsconfig.json apps/web/
+COPY apps/web/tsconfig.app.json apps/web/
+COPY apps/web/tsconfig.node.json apps/web/
+COPY apps/web/vite.config.ts apps/web/
+
+ARG VITE_API_URL=/api/v1
+ARG VITE_SQL_CLIENT_ALLOW_WRITES=false
+# Multi-server management over SSH is released (marked as preview in the UI).
+ARG VITE_EXPERIMENTAL_SERVER_ONBOARDING=true
+ENV VITE_API_URL=${VITE_API_URL}
+ENV VITE_SQL_CLIENT_ALLOW_WRITES=${VITE_SQL_CLIENT_ALLOW_WRITES}
+ENV VITE_EXPERIMENTAL_SERVER_ONBOARDING=${VITE_EXPERIMENTAL_SERVER_ONBOARDING}
+
+RUN pnpm --filter web run build
+
+FROM docker.io/library/nginx:1.27-alpine
+ARG APP_VERSION=unknown
+COPY infra/nginx/web.conf /etc/nginx/conf.d/default.conf
+COPY --from=builder /app/apps/web/dist /usr/share/nginx/html
+LABEL org.opencontainers.image.version=${APP_VERSION}
+EXPOSE 80

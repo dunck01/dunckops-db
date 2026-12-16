@@ -1,0 +1,12 @@
+ARG ENGINE_IMAGE=mysql:8.4
+FROM ${ENGINE_IMAGE}
+USER root
+RUN if command -v microdnf >/dev/null 2>&1; then \
+        microdnf install -y python3 && microdnf clean all; \
+    else \
+        apt-get update && apt-get install -y --no-install-recommends python3 ca-certificates \
+        && rm -rf /var/lib/apt/lists/*; \
+    fi
+COPY infra/docker/engine-copy/runtime.py /opt/engine-copy/runtime.py
+RUN python3 -m py_compile /opt/engine-copy/runtime.py
+ENTRYPOINT ["python3", "-B", "/opt/engine-copy/runtime.py"]

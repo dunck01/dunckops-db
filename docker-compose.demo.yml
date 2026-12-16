@@ -1,0 +1,24 @@
+services:
+  dunckops-db:
+    volumes:
+      - dunckops-demo-control-data:/var/lib/postgresql/data
+
+  postgres-demo:
+    volumes:
+      - dunckops-demo-target-data:/var/lib/postgresql/data
+
+  # docker-compose.local.yml desativa estes processos para desenvolvimento externo.
+  # A demonstracao precisa dos binarios em Docker e das variaveis locais ao mesmo tempo.
+  api:
+    image: dunckops-api:latest
+    entrypoint: null
+
+  worker:
+    image: dunckops-worker:latest
+    entrypoint: null
+
+volumes:
+  dunckops-demo-control-data:
+    name: dunckops-demo-control-data
+  dunckops-demo-target-data:
+    name: dunckops-demo-target-data
