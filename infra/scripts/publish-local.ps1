@@ -287,7 +287,7 @@ if (-not [string]::IsNullOrWhiteSpace((git tag --list "v$Version"))) {
 # key (infra/offline/agent-release-public.pem) is the trust anchor built into AgentReleaseApproval.cs.
 # Source: AGENT_RELEASE_SIGNING_KEY_B64 in the gitignored .env, else the key file.
 $AgentReleaseSigningKeyFile = if ($env:AGENT_RELEASE_SIGNING_KEY_FILE) { $env:AGENT_RELEASE_SIGNING_KEY_FILE } else { Join-Path $HOME ".config/dunckops/agent-release-signing-key.pem" }
-$AgentReleaseKeyId = "dunckops-release-2026"
+$AgentReleaseKeyId = "dunckops-release-2026-oss"
 if (-not [string]::IsNullOrWhiteSpace($env:AGENT_RELEASE_SIGNING_KEY_B64)) {
     $AgentReleaseSigningKeyPem = [Text.Encoding]::ASCII.GetString([Convert]::FromBase64String($env:AGENT_RELEASE_SIGNING_KEY_B64.Trim()))
 }

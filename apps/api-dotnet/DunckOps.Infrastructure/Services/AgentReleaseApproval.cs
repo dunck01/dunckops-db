@@ -12,7 +12,7 @@ internal static class AgentReleaseApproval
     // AGENT_RELEASE_TRUSTED_KEYS adds keys; it cannot be used to replace this one silently.
     private static readonly IReadOnlyDictionary<string, string> BuiltInTrustedKeys = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["dunckops-release-2026"] = "-----BEGIN PUBLIC KEY-----\nMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAp5qip9GJGujwwsmyi+OM\ndVuRQ9XrIFTBFkNquDMsi8/liEZ98C+t0xiHKx8TRCgqwLlhNewY/sZCu5RAEZMX\nd+uoun85kDv5uIkAKw8k4IlfqCU4K32ocu/cUolBzNp53N6TIJf8Iu9sn7CLdfAh\n+/wW3auzt0I+I2h5cjQ/mxjygKERMpclMmPOPDgy3T/duQVCQJ9eoMaK6qzct3Ab\nurn1+MACc0EzJrmQEuiXNH0hK/DHD0ur8QlnP/TWQl5TWnKfax/fsZrLK4fZwmkI\n4GLhU1SuQK9qEAztmDeHmB1bQDFMTL6NZHqL1fMyF9yvNAk4Zjy1sguDvn+xQlpf\nxZsyAEg80mX2qbX7gF87E3bT/pp38hgmqyWxP9xL6dWOg6dSp9QksnHkmTobZbfB\nVmG9tMqhq4KoA54vXQ1T+ZQG2gE8Od+9ztVRcGZ4q64hacUwR05NsfK5QlDg/270\nHcv0MWOwO792atcCwie4MIG3cwJIlb6rcz8XgICEObnXAgMBAAE=\n-----END PUBLIC KEY-----",
+        ["dunckops-release-2026-oss"] = "-----BEGIN PUBLIC KEY-----\nMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAtZp3t0MW4pF1Wkn3aVFa\nbXz1UFOd7YTs48br4UBiHQswskcNm0y2ec3KqsTSHhqOhjtvxZxBMRPiW4Ynug1f\nlK5UTeIt8CpiDwfYdXn+5iPPXaDkii7ifEFoqZ2RVD2fJXNXVGjXqJ707A01GVQ9\nl7V+dwOUZZvEhVnXNi5YCN/lGbOkrrdh6OlxHu8NhH+QouZjMQkesfk1ezEDof2/\nl00iNFOSOK3MVVTsTIxjP4jnFA8Edb5VV3K/Cf6gpgBgKywy69BIc5yfPGCTCKb8\nCu2htAUUzpBwtQtRS/ZLloi00UvFopT3T0pVQvBqc+6FqZVc0OHuiZlAwB+At4Di\nYfUqTxI6RCpsPVigzcIwTyyI34VvG2qkVcG4buImR5vrwQhRui06yqAyvycGoL2X\nxer8yP/6/zIuHySIKNVewskPKC81/Cb7b04XL5dVIbxHystIX4wqk4XQy+20CWq2\nKMajp1ers+hHM3dPzITQRKPLDR74SygsLWkpa8JXlMbjAgMBAAE=\n-----END PUBLIC KEY-----",
     };
 
     internal static ApprovedAgentRelease? Resolve(IConfiguration cfg)
