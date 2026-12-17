@@ -512,10 +512,7 @@ Copy-Item "infra/scripts/install.sh" (Join-Path $DistRepoPath "install.sh") -For
 foreach ($script in @("update.sh", "rollback.sh", "backup-before-update.sh", "install-ports.sh")) {
     Copy-Item "infra/scripts/$script" (Join-Path $DistRepoPath "scripts/$script") -Force
 }
-# Landing do get.dunckops.com: publicada junto com o install.sh da mesma release.
-foreach ($page in @("index.html", "pt-br/index.html", "en/index.html", "assets/site.css", "assets/language.js")) {
-    Copy-Item "infra/distribution/$page" (Join-Path $DistRepoPath $page) -Force
-}
+# A landing do get.dunckops.com (apps/site) e publicada a parte com `pnpm site:publish`.
 
 Write-Host "  -> version.json, install.sh, compose e env copiados para dunck01.github.io" -ForegroundColor Green
 
@@ -527,7 +524,7 @@ Write-Host "  -> Atualizando dunck01.github.io no GitHub..." -ForegroundColor Cy
 # SQL Server/Oracle removal: drop their root copies once (the versioned stubs above serve older updaters).
 $removedRootFiles = @(@("docker-compose.sqlserver-tls.yml", "scripts/sqlserver-profile.sh") | Where-Object { Test-Path -LiteralPath (Join-Path $DistRepoPath $_) })
 foreach ($file in $removedRootFiles) { Remove-Item -LiteralPath (Join-Path $DistRepoPath $file) -Force }
-Commit-And-Push $DistRepoPath "main" "chore: bump version to v$Version (local build)" @($VersionedAssetsPath, "version.json", "install.sh", "docker-compose.prod.yml", "docker-compose.docker-ops.prod.yml", "env.production.example", ".env.production.example", "index.html", "pt-br/index.html", "en/index.html", "assets/site.css", "assets/language.js", "scripts/update.sh", "scripts/rollback.sh", "scripts/backup-before-update.sh", "scripts/install-ports.sh" + $removedRootFiles)
+Commit-And-Push $DistRepoPath "main" "chore: bump version to v$Version (local build)" @($VersionedAssetsPath, "version.json", "install.sh", "docker-compose.prod.yml", "docker-compose.docker-ops.prod.yml", "env.production.example", ".env.production.example", "scripts/update.sh", "scripts/rollback.sh", "scripts/backup-before-update.sh", "scripts/install-ports.sh" + $removedRootFiles)
 
 # Sincronizar o repositório principal
 Write-Host "  -> Atualizando dunckops-db no GitHub..." -ForegroundColor Cyan

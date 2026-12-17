@@ -20,7 +20,7 @@ export function Seo() {
     const [title, description] = page || [privateTitle, homeDescription];
     document.title = `DunckOps | ${title}`;
     document.documentElement.lang = language;
-    const origin = 'https://dunckops.com';
+    const origin = 'https://get.dunckops.com';
     const canonicalPath = (locale: 'en' | 'pt-BR') => localizedHref(normalized === '/terms' && locale === 'pt-BR' ? '/termos' : normalized === '/privacy' && locale === 'pt-BR' ? '/privacidade' : normalized, locale);
     const canonical = origin + canonicalPath(language);
     function meta(name: string, content: string, property = false) {

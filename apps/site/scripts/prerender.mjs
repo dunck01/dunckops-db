@@ -65,7 +65,7 @@ try {
     }
   }
   const canonicalPages = ['/', '/primeiros-passos', '/terms', '/privacy'];
-  const url = (prefix, path) => `https://dunckops.com/${prefix}${prefix === 'pt-br' && path === '/terms' ? '/termos/' : prefix === 'pt-br' && path === '/privacy' ? '/privacidade/' : path === '/' ? '/' : path + '/'}`;
+  const url = (prefix, path) => `https://get.dunckops.com/${prefix}${prefix === 'pt-br' && path === '/terms' ? '/termos/' : prefix === 'pt-br' && path === '/privacy' ? '/privacidade/' : path === '/' ? '/' : path + '/'}`;
   const entries = canonicalPages.flatMap(path => ['en', 'pt-br'].map(prefix => `<url><loc>${url(prefix, path)}</loc><xhtml:link rel="alternate" hreflang="en" href="${url('en', path)}"/><xhtml:link rel="alternate" hreflang="pt-BR" href="${url('pt-br', path)}"/><xhtml:link rel="alternate" hreflang="x-default" href="${url('en', path)}"/></url>`));
   await writeFile(resolve(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${entries.join('')}</urlset>`);
 } finally {
