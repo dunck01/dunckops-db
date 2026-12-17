@@ -18,8 +18,12 @@ rode `pnpm --filter site exec playwright install --with-deps chromium` ou use a 
 
 O resultado fica em `apps/site/dist`. Qualquer host estático serve, desde que
 entregue `dist/en/**/index.html` e `dist/pt-br/**/index.html` antes do fallback
-para `index.html` (veja `nginx.conf`). Há um workflow pronto para GitHub Pages em
-`infra/workflows-backup/site-pages.yml`.
+para `index.html` (veja `nginx.conf`).
+
+O site oficial (`dunckops.com`) é servido pelo GitHub Pages a partir do branch
+`gh-pages`, gerado localmente (sem GitHub Actions): `pnpm site:publish` compila,
+pré-renderiza e publica `dist` com `CNAME` e `404.html`. Publique só código já
+commitado.
 
 ## Conteúdo
 

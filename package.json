@@ -21,6 +21,7 @@
     "ci:local": "node infra/scripts/run-ps.js infra/scripts/validate-local.ps1",
     "build:web": "pnpm --filter web run build",
     "build:site": "pnpm --filter site run build:static",
+    "site:publish": "bash infra/scripts/publish-site.sh",
     "build:api": "cd apps/api-dotnet && dotnet build",
     "release:next": "node infra/scripts/run-ps.js infra/scripts/release-next.ps1",
     "release:next:minor": "node infra/scripts/run-ps.js infra/scripts/release-next.ps1 -Bump minor",
