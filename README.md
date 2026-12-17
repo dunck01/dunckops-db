@@ -1,6 +1,6 @@
 # DunckOps Platform
 
-DunckOps Platform é uma plataforma **open source e self-hosted** de backup, PITR, restore verificado e operação de bancos de dados, rodando na sua própria VPS. Licença [Apache-2.0](LICENSE): todas as funcionalidades estão disponíveis, sem planos, limites comerciais ou chamadas a serviços externos.
+DunckOps Platform é uma plataforma **open source e self-hosted** de backup, PITR, restore verificado e operação de bancos de dados, rodando na sua própria VPS. Site: [get.dunckops.com](https://get.dunckops.com). Licença [Apache-2.0](LICENSE): todas as funcionalidades estão disponíveis, sem planos, limites comerciais ou chamadas a serviços externos.
 
 A distribuição pública (`install.sh`, `update.sh`, `version.json`, compose por versão) fica em `get.dunckops.com`; as imagens ficam no GHCR.
 
@@ -182,6 +182,10 @@ do comando online/offline. Em conflito, resumo fornece comando executavel com es
 ## Contribuindo
 
 Issues e pull requests são bem-vindos: veja [CONTRIBUTING.md](CONTRIBUTING.md). Vulnerabilidades devem ser relatadas em privado, conforme [SECURITY.md](SECURITY.md).
+
+## Apoie o projeto
+
+O DunckOps é gratuito e continua assim. Se ele é útil para você ou para sua empresa, considere [patrocinar no GitHub Sponsors](https://github.com/sponsors/dunck01): o apoio financia tempo de desenvolvimento, a infraestrutura de testes dos cinco motores e a distribuição das releases. Patrocinar é opcional e não libera nenhum recurso; dar uma estrela no repositório e contribuir também ajudam muito.
 
 ## Licença
 
