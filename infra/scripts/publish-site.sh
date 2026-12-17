@@ -10,7 +10,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 site="$root/apps/site"
 dist_repo="${DISTRIBUTION_REPO_PATH:-$(dirname "$root")/dunck01.github.io}"
-site_paths=(index.html 404.html en pt-br assets screenshots favicon.svg logo.svg og-image.svg og-en.svg og-pt-br.svg robots.txt sitemap.xml)
+site_paths=(index.html 404.html en pt-br assets screenshots favicon.svg logo.svg og-image.svg og-en.svg og-pt-br.svg og-en.png og-pt-br.png robots.txt sitemap.xml)
 
 if [ -n "$(git -C "$root" status --porcelain -- apps/site)" ]; then
     echo "ERRO: apps/site tem alteracoes nao commitadas; publique apenas codigo versionado." >&2
