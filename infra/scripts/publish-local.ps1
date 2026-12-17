@@ -443,7 +443,7 @@ $agentRepository = "$Owner/dunckops-docker-agent"
 $agentScope = [Uri]::EscapeDataString("repository:${agentRepository}:pull")
 $agentToken = (Invoke-RestMethod -Uri "https://ghcr.io/token?service=ghcr.io&scope=$agentScope" -TimeoutSec 30).token
 try {
-    $agentHeaders = @{ Authorization = "Bearer $agentToken"; Accept = "application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json" }
+    $agentHeaders = @{ Authorization = "Bearer $agentToken"; Accept = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json" }
     $agentManifest = Invoke-WebRequest -UseBasicParsing -Method Head -Uri "https://ghcr.io/v2/$agentRepository/manifests/$Version" -Headers $agentHeaders -TimeoutSec 30
     $agentDigest = @($agentManifest.Headers["Docker-Content-Digest"])[0]
 }
