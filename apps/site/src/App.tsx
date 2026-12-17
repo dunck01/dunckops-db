@@ -9,6 +9,7 @@ import { DelayedStandbySection } from './components/DelayedStandbySection';
 import { ComparisonSection } from './components/ComparisonSection';
 import { ProofSections } from './components/ProofSections';
 import { HomeInstallSection } from './components/HomeInstallSection';
+import { OpenSourceSection } from './components/OpenSourceSection';
 import { CTASection } from './components/CTASection';
 import { Footer } from './components/Footer';
 import { FAQSection } from './components/FAQSection';
@@ -63,6 +64,7 @@ export function App() {
               <ProofSections />
               <DelayedStandbySection />
               <HomeInstallSection />
+              <OpenSourceSection />
               <FAQSection />
               <CTASection />
             </main>

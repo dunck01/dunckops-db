@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { GithubIcon } from './ui/GithubIcon';
 import { ArrowRight, BadgeCheck, Database, HardDrive, ShieldCheck, Layers, Server } from 'lucide-react';
 import { Button } from './ui/Button';
 import { t } from '../lib/i18n';
@@ -93,7 +94,7 @@ export function HeroSection() {
           <div>
             <p className="landing-label mb-5 sm:mb-6 inline-flex items-center gap-2 border border-primary-500/30 bg-primary-500/10 px-3.5 py-1.5 text-xs">
               <Layers className="h-3.5 w-3.5 text-primary-400 shrink-0" />
-              <span>{t('Open source · PITR self-hosted · 5 motores')}</span>
+              <span>{t('Gratuito e open source · PITR self-hosted · 5 motores')}</span>
             </p>
 
             <h1 className="max-w-3xl text-3xl font-extrabold leading-[1.08] tracking-[-0.04em] text-white sm:text-5xl lg:text-6xl">
@@ -114,6 +115,11 @@ export function HeroSection() {
                 {t('Ver perfis e limitações')}
               </Button>
             </div>
+
+            <a href="#open-source" className="mt-5 inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-400 transition-colors hover:text-slate-200">
+              <GithubIcon className="h-4 w-4 text-primary-400" />
+              {t('Gratuito e open source (Apache-2.0): todos os recursos, sem licença e sem telemetria.')}
+            </a>
 
             <div className="mt-10 sm:mt-14 grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-3">
               {[

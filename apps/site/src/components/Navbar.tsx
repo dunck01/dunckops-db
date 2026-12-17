@@ -68,6 +68,9 @@ export function Navbar() {
           <a href="/#instalar" className="whitespace-nowrap text-sm font-medium text-slate-400 transition-colors hover:text-slate-200">
              {t('Instalar')}
           </a>
+          <a href="/#open-source" className="whitespace-nowrap text-sm font-medium text-slate-400 transition-colors hover:text-slate-200">
+             {t('Open source')}
+          </a>
           <a href="/#arquitetura" className="whitespace-nowrap text-sm font-medium text-slate-400 transition-colors hover:text-slate-200">
              {t('Arquitetura')}
           </a>
@@ -126,6 +129,9 @@ export function Navbar() {
             </a>
             <a onClick={closeMobile} href="/#instalar" className="flex items-center justify-between rounded-lg px-3.5 py-3 text-sm font-medium text-slate-200 hover:bg-white/5 active:bg-white/10">
               <span>{t('Instalar')}</span>
+            </a>
+            <a onClick={closeMobile} href="/#open-source" className="flex items-center justify-between rounded-lg px-3.5 py-3 text-sm font-medium text-slate-200 hover:bg-white/5 active:bg-white/10">
+              <span>{t('Open source')}</span>
             </a>
             <a onClick={closeMobile} href="/#arquitetura" className="flex items-center justify-between rounded-lg px-3.5 py-3 text-sm font-medium text-slate-200 hover:bg-white/5 active:bg-white/10">
               <span>{t('Arquitetura')}</span>

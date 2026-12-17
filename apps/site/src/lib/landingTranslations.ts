@@ -9,7 +9,6 @@ export const landingEnglish: Record<string, string> = {
   'Cada ensaio restaura o backup em um clone isolado e registra o tempo de recuperação, as tabelas e as linhas lidas.': 'Each drill restores the backup into an isolated clone and records recovery time, tables and rows read.',
   'Os backups podem ser criptografados?': 'Can backups be encrypted?',
   'Acompanhe a cadeia de logs de cada banco, os gaps detectados e o RPO observado.': 'Track each database log chain, detected gaps and observed RPO.',
-  'Open source · PITR self-hosted · 5 motores': 'Open source · self-hosted PITR · 5 engines',
   'Volte seu banco ao': 'Take your database back to',
   'minuto antes do erro.': 'the minute before the mistake.',
   'Dump agendado só volta ao último dump. O DunckOps arquiva os logs do banco, recupera em um ponto exato no tempo e testa o restore em clone isolado, na sua VPS.': 'A scheduled dump only goes back to the last dump. DunckOps archives the database logs, recovers to an exact point in time and tests the restore in an isolated clone, on your VPS.',
