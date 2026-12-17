@@ -51,3 +51,30 @@ Consulte `.env` apenas em terminal administrativo privado, por exemplo `sudo gre
 ## Atualizacao E Recuperacao
 
 Instaladores reutilizam o token persistido, inclusive o alias `Setup__Token`, com prioridade sobre variaveis do processo. `scripts/update.sh` preserva `.env` e volumes; nao gera novos IDs. Faca backup privado de `.env` junto dos dados e restaure ambos na mesma instalacao. Nao apague `.env` entre bundles.
+
+## Imagens Proprias E Agente Remoto
+
+Instalacoes com as imagens oficiais (`ghcr.io/dunck01`) nao precisam de nenhuma configuracao: cada release publica `releases/vX.Y.Z/agent-release-envelope.json`, assinado com a chave do projeto, e a API traz a chave publica embutida. O envelope aprova o digest exato da imagem do Docker Agent que servidores remotos (SSH) podem baixar. A assinatura garante procedencia, nao licenca: nada e bloqueado por ela, e sem envelope valido o painel cai para aprovacao manual.
+
+Quem compila e publica as proprias imagens (fork, registry proprio) tem tres caminhos:
+
+1. **Fork com chave propria (recomendado).** Gere a chave e troque o trust anchor embutido:
+
+   ```bash
+   infra/scripts/rotate-agent-release-key.sh minhaorg-release-2027
+   git add infra/offline/agent-release-public.pem apps/api-dotnet/DunckOps.Infrastructure/Services/AgentReleaseApproval.cs
+   ```
+
+   A chave privada fica em `~/.config/dunckops/agent-release-signing-key.pem` (ou `AGENT_RELEASE_SIGNING_KEY_FILE`), nunca no Git. Publique com `REGISTRY_OWNER=minhaorg pnpm release:next`: as imagens vao para `ghcr.io/minhaorg`, o Docker Agent leva o owner embutido (runtimes dos motores no servidor remoto saem do mesmo registry) e o envelope e assinado com a sua chave. Nas instalacoes, defina `REGISTRY_OWNER=minhaorg` no `.env`. Perder a chave nao quebra nada: gere outra no proximo release.
+
+2. **Imagens oficiais da API com agente proprio.** Mantenha a API oficial e adicione a sua chave publica, sem substituir a do projeto:
+
+   ```bash
+   AGENT_RELEASE_TRUSTED_KEYS={"minhaorg-release-2027":"-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----"}
+   ```
+
+   Assine o envelope com `AGENT_RELEASE_SIGNING_KEY_FILE=... node infra/scripts/sign-agent-release.mjs manifest.json envelope.json minhaorg-release-2027` (formato do manifest em `publish-local.ps1`) e coloque-o em `/opt/dunckops/agent-release/envelope.json`. `scripts/update.sh` substitui esse arquivo pelo envelope oficial da release; recoloque o seu depois de cada atualizacao.
+
+3. **Aprovacao manual, sem chave.** Informe no `.env` `AGENT_APPROVED_IMAGE_DIGEST=ghcr.io/minhaorg/dunckops-docker-agent@sha256:<digest>` (ou o image id) e `AGENT_APPROVED_VERSION=X.Y.Z`. Nesse modo a imagem precisa estar carregada no servidor remoto; ela nao e baixada automaticamente.
+
+Imagens do agente remoto aceitas: `ghcr.io/<owner>/dunckops-docker-agent@sha256:<digest>` ou um digest/image id local.

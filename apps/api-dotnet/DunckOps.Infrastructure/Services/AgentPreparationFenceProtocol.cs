@@ -83,7 +83,7 @@ report installed
     public static string LaunchAgent(Guid bindingId, Guid agentInstanceId, Guid attemptId, string image, string version)
     {
         if (image is null || !Regex.IsMatch(image,
-                @"\A(?:ghcr\.io/dunck01/dunckops-docker-agent@)?sha256:[0-9a-f]{64}\z", RegexOptions.CultureInvariant) ||
+                @"\A(?:ghcr\.io/[a-z0-9][a-z0-9-]{0,38}/dunckops-docker-agent@)?sha256:[0-9a-f]{64}\z", RegexOptions.CultureInvariant) ||
             version is null || version.Length > 32 || !Regex.IsMatch(version, @"\A[0-9]+\.[0-9]+\.[0-9]+\z", RegexOptions.CultureInvariant) ||
             !Version.TryParse(version, out _))
             throw new ArgumentException("Invalid agent release identity.");

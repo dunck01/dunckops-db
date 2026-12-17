@@ -87,6 +87,6 @@ internal static class AgentReleaseApproval
     private static bool Fields(JsonElement e, params string[] names) => e.ValueKind == JsonValueKind.Object &&
         e.EnumerateObject().Count() == names.Length && e.EnumerateObject().Select(x => x.Name).Distinct(StringComparer.Ordinal).Count() == names.Length &&
         e.EnumerateObject().All(x => names.Contains(x.Name, StringComparer.Ordinal));
-    private static bool ValidImage(string? s) => s != null && Regex.IsMatch(s, @"\A(?:ghcr\.io/dunck01/dunckops-docker-agent@)?sha256:[0-9a-f]{64}\z");
+    private static bool ValidImage(string? s) => s != null && Regex.IsMatch(s, @"\A(?:ghcr\.io/[a-z0-9][a-z0-9-]{0,38}/dunckops-docker-agent@)?sha256:[0-9a-f]{64}\z");
     private static bool ValidVersion(string? s) => s != null && s.Length <= 32 && Regex.IsMatch(s, @"\A[0-9]+\.[0-9]+\.[0-9]+\z") && Version.TryParse(s, out _);
 }

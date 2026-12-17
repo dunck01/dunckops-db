@@ -8,6 +8,8 @@ RUN dotnet publish "DunckOps.DockerAgent.csproj" -c Release -o /app/publish
 FROM docker.io/library/docker:27.5.1-cli AS docker-cli
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 ARG APP_VERSION=unknown
+ARG REGISTRY_OWNER=dunck01
+ENV DUNCKOPS_REGISTRY_OWNER=${REGISTRY_OWNER}
 WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends wget curl bash ca-certificates \

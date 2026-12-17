@@ -16,7 +16,9 @@ internal static class RemoteAgentDefaults
         if (!IsRemote(cfg)) return;
         var version = cfg["DUNCKOPS_VERSION"]?.Trim();
         if (version is null || !Regex.IsMatch(version, @"\A[0-9]+\.[0-9]+\.[0-9]+\z")) return;
-        const string registry = "ghcr.io/dunck01";
+        // Forks publish under their own GHCR owner, baked into the agent image (build arg REGISTRY_OWNER).
+        var owner = cfg["DUNCKOPS_REGISTRY_OWNER"]?.Trim();
+        var registry = "ghcr.io/" + (owner is not null && Regex.IsMatch(owner, @"\A[a-z0-9][a-z0-9-]{0,38}\z") ? owner : "dunck01");
         var defaults = new Dictionary<string, string>
         {
             ["MULTI_ENGINE_OPERATIONS_ENABLED"] = "true",

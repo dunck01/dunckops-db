@@ -287,7 +287,10 @@ if (-not [string]::IsNullOrWhiteSpace((git tag --list "v$Version"))) {
 # key (infra/offline/agent-release-public.pem) is the trust anchor built into AgentReleaseApproval.cs.
 # Source: AGENT_RELEASE_SIGNING_KEY_B64 in the gitignored .env, else the key file.
 $AgentReleaseSigningKeyFile = if ($env:AGENT_RELEASE_SIGNING_KEY_FILE) { $env:AGENT_RELEASE_SIGNING_KEY_FILE } else { Join-Path $HOME ".config/dunckops/agent-release-signing-key.pem" }
-$AgentReleaseKeyId = "dunckops-release-2026-oss"
+# Key id of the built-in trust anchor (set by rotate-agent-release-key.sh).
+$approvalSource = Get-Content -Raw (Join-Path $PSScriptRoot "../../apps/api-dotnet/DunckOps.Infrastructure/Services/AgentReleaseApproval.cs")
+if ($approvalSource -notmatch '\["(?<id>[A-Za-z0-9_-]{1,64})"\] = "-----BEGIN PUBLIC KEY-----') { throw "Trust anchor do agente nao encontrado em AgentReleaseApproval.cs." }
+$AgentReleaseKeyId = $Matches.id
 if (-not [string]::IsNullOrWhiteSpace($env:AGENT_RELEASE_SIGNING_KEY_B64)) {
     $AgentReleaseSigningKeyPem = [Text.Encoding]::ASCII.GetString([Convert]::FromBase64String($env:AGENT_RELEASE_SIGNING_KEY_B64.Trim()))
 }
@@ -315,7 +318,9 @@ if ($DryRun) {
 }
 
 $Registry = "ghcr.io"
-$Owner = "dunck01"
+# Forks publish under their own GHCR owner: set REGISTRY_OWNER (and their own agent signing key).
+$Owner = if ($env:REGISTRY_OWNER) { $env:REGISTRY_OWNER.Trim().ToLowerInvariant() } else { "dunck01" }
+if ($Owner -notmatch '^[a-z0-9][a-z0-9-]{0,38}$') { throw "REGISTRY_OWNER invalido: $Owner" }
 $Images = @("api", "worker", "web", "docker-agent", "backup-runtime", "engine-artifacts-runtime", "mysql-snapshot-runtime", "mariadb-snapshot-runtime", "mysql-operations-runtime", "mariadb-operations-runtime", "mongo-operations-runtime", "cassandra-operations-runtime")
 $CopyVariants = @(
     @{ variant = "mysql-8.0"; engineImage = "docker.io/library/mysql:8.0.46" },
@@ -374,6 +379,9 @@ foreach ($item in $Matrix) {
     }
     if ($item.name -in @("web", "docker-agent")) {
         $buildArgs += "--no-cache"
+    }
+    if ($item.name -eq "docker-agent") {
+        $buildArgs += @("--build-arg", "REGISTRY_OWNER=$Owner")
     }
     docker build @buildArgs -f $($item.dockerfile) -t "$imageName`:latest" -t "$imageName`:$Version" $($item.context)
     if ($LASTEXITCODE -ne 0) { throw "Falha ao construir a imagem $imageName" }
