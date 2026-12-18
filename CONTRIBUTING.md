@@ -39,11 +39,15 @@ pnpm dev:control     # API, Worker e web
 pnpm ci:local        # build, lint, testes e verificações
 ```
 
+O GitHub Actions roda a mesma validação em todo pull request (`.github/workflows/ci.yml`).
+
 Mudanças em backup, restore, PITR, storage ou instalação devem ser validadas em
 uma VM real (veja `.agents/skills/vm-lab` e `.agents/skills/test-round`).
 
 ## Pull requests
 
 - Um assunto por PR, com descrição do problema, da solução e de como foi testado.
-- Mantenha o histórico limpo e as mensagens de commit descritivas.
+- Mantenha o histórico limpo e use [Conventional Commits](https://www.conventionalcommits.org/)
+  (`feat:`, `fix:`, `perf:`, `docs:`, `chore:`...). Ao entrar na `main`, `feat`, `fix` e `perf`
+  publicam uma nova versão automaticamente; os demais tipos não geram release.
 - Ao enviar uma contribuição, você concorda em licenciá-la sob a Apache-2.0.

@@ -1,0 +1,53 @@
+name: CI
+
+# Validação de todo pull request. Na main ela roda como primeira etapa do Release (release.yml),
+# que só publica se ela passar. Os mesmos passos rodam localmente com `pnpm ci:local`.
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  web:
+    name: Web, site e verificações
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install, lint, testes e build do web
+        run: pwsh infra/scripts/validate-local.ps1 -SkipBackend -SkipDockerBuild
+      - name: Build do site
+        run: pnpm --filter site run build
+      - name: Textos sem tradução (pt-BR/en)
+        run: node .agents/skills/i18n-check/scripts/i18n-check.mjs
+
+  backend:
+    name: Backend .NET
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('apps/**/*.csproj', 'apps/**/Directory.*.props') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - name: Restore, build e testes
+        run: pwsh infra/scripts/validate-local.ps1 -SkipInstall -SkipFrontend -SkipSecrets -SkipDockerBuild

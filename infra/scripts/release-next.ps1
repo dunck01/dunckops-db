@@ -4,7 +4,7 @@ param (
 
     [switch]$DryRun,
 
-    # Emergency only: skip the mandatory local CI gate.
+    # Skip the CI gate: used by the Release workflow, whose CI job already passed on this commit.
     [switch]$SkipLocalCi,
 
     [string]$DistributionRepoPath = "",

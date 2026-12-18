@@ -27,6 +27,8 @@ pnpm ci:local                                               # lint, tests, local
 - Write release notes for behavior changes users notice (permissions, defaults, required re-entry of secrets, new storage/RAM costs).
 
 ## 4. Release (only on explicit request)
-- `pnpm release:next` (runs `ci:local` first; `-SkipLocalCi` is emergency-only). It builds/pushes GHCR images and publishes `install.sh`, `update.sh`, compose files and `version.json` into `../dunck01.github.io`.
+- Releases are automatic: pushing a `feat`/`fix`/`perf` commit to `main` makes `.github/workflows/release.yml` run CI and publish the next patch (GHCR images, `install.sh`, `update.sh`, compose files, `version.json` and the signed agent envelope into `dunck01.github.io`, tag, GitHub Release with the offline bundle). So a push to `main` of such a commit IS a release: say so before pushing. `docs`/`chore`/`refactor`/`test` commits never release. Minor/major or a forced release: Actions → Release → Run workflow.
+- Follow the run with `gh run list --workflow release.yml` / `gh run watch`; check `https://get.dunckops.com/version.json` afterwards.
+- Local fallback: `pnpm release:next` (runs `ci:local` first).
 - Never edit past `releases/vX.Y.Z/` folders there; change sources in this repo and publish.
 - Agent release envelope signing key comes from the gitignored `.env` or `~/.config/dunckops/`; never commit it.

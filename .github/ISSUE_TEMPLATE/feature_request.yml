@@ -1,0 +1,27 @@
+name: Sugestão / Feature request
+description: Ideia de melhoria ou nova funcionalidade / Improvement or new feature
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual problema isso resolve? / What problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposta / Proposal
+      description: Como você imagina o funcionamento, usando os conceitos nativos da engine (WAL, binlog, oplog, commitlog...).
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas / Alternatives considered
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribuição / Contribution
+      options:
+        - label: Posso ajudar a implementar / I can help implement it

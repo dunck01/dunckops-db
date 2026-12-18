@@ -1,0 +1,146 @@
+name: Release
+
+# Fluxo automático: todo push na main roda o CI; se passar e houver commit feat/fix/perf desde a
+# última tag, publica a próxima versão (patch) inteira: imagens no GHCR, assets em get.dunckops.com
+# (dunck01.github.io), envelope assinado do agente remoto, tag e GitHub Release com o bundle offline.
+# Mudanças em apps/site republicam a landing. "Run workflow" permite minor/major ou forçar.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Tipo de versão
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      force:
+        description: Publicar mesmo sem commits feat/fix/perf
+        type: boolean
+        default: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  plan:
+    name: Decidir o que publicar
+    needs: ci
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      site: ${{ steps.plan.outputs.site }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          FORCE: ${{ inputs.force }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          last="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)"
+          range="${last:+$last..}HEAD"
+          release=false
+          if [ "$EVENT" = workflow_dispatch ] && [ "$FORCE" = true ]; then
+            release=true
+          elif git log --format=%s "$range" | grep -qE '^(feat|fix|perf)(\([^)]*\))?!?: '; then
+            release=true
+          fi
+          site=false
+          if [ "$EVENT" = workflow_dispatch ] || ! git cat-file -e "${BEFORE}^{commit}" 2> /dev/null \
+            || ! git diff --quiet "$BEFORE" HEAD -- apps/site packages/config; then
+            site=true
+          fi
+          echo "Última tag: ${last:-nenhuma} | release=$release | site=$site"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "site=$site" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publicar versão
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 240
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - name: Liberar espaço em disco
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          docker system prune -af
+          df -h /
+      - uses: actions/checkout@v5
+        with:
+          path: dunckops-db
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: dunck01/dunck01.github.io
+          path: dunck01.github.io
+          ssh-key: ${{ secrets.DIST_DEPLOY_KEY }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Identidade do Git
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898283+github-actions[bot]@users.noreply.github.com"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
+      - name: Publicar
+        working-directory: dunckops-db
+        env:
+          AGENT_RELEASE_SIGNING_KEY_B64: ${{ secrets.AGENT_RELEASE_SIGNING_KEY_B64 }}
+          GH_TOKEN: ${{ github.token }}
+        # O CI acabou de passar neste mesmo commit (job ci).
+        run: pwsh infra/scripts/release-next.ps1 -SkipLocalCi -Bump "${{ inputs.bump || 'patch' }}"
+
+  site:
+    name: Publicar landing
+    needs: [plan, publish]
+    if: always() && needs.plan.outputs.site == 'true' && needs.plan.result == 'success' && needs.publish.result != 'failure'
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: dunckops-db
+      - uses: actions/checkout@v5
+        with:
+          repository: dunck01/dunck01.github.io
+          path: dunck01.github.io
+          ssh-key: ${{ secrets.DIST_DEPLOY_KEY }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: dunckops-db/pnpm-lock.yaml
+      - name: Dependências e Chromium do prerender
+        working-directory: dunckops-db
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter site exec playwright install --with-deps chromium
+      - name: Publicar
+        working-directory: dunckops-db
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          bash infra/scripts/publish-site.sh

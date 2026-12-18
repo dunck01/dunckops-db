@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Publishes apps/site (prerendered) as the get.dunckops.com landing, in the distribution repository
-# (dunck01.github.io, GitHub Pages). No GitHub Actions: the build runs locally. Only the site's own
+# (dunck01.github.io, GitHub Pages). Runs in the Release workflow when apps/site changes, or locally. Only the site's own
 # paths are replaced; install.sh, version.json, releases/, scripts/, compose files and CNAME are
 # owned by the release (publish-local.ps1) and never touched here.
 # Prerender needs Chromium; when the host lacks its libraries (e.g. WSL), it runs inside the

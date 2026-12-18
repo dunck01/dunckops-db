@@ -1,0 +1,73 @@
+name: Bug report
+description: Algo não funciona como deveria / Something is not working
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por reportar! Não cole senhas, tokens, connection strings nem endereços públicos dos seus servidores.
+        Thanks for reporting! Never paste passwords, tokens, connection strings or public addresses of your servers.
+        Falhas de segurança / security issues: veja / see [SECURITY.md](https://github.com/dunck01/dunckops-db/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Versão do DunckOps / DunckOps version
+      description: Painel → menu da versão, ou `DUNCKOPS_VERSION` no `.env`.
+      placeholder: 0.1.189
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Engine
+      multiple: true
+      options: [PostgreSQL, MySQL, MariaDB, MongoDB, Apache Cassandra, Não se aplica / Not applicable]
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área / Area
+      options:
+        - Instalação ou atualização / Install or update
+        - Backup
+        - PITR
+        - Restore / verificação
+        - Storage
+        - Agente remoto (SSH) / Remote agent
+        - Painel / Web UI
+        - Outro / Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: O que aconteceu / What happened
+      description: Inclua a mensagem de erro exibida no painel.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Como reproduzir / Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: O que era esperado / Expected behavior
+  - type: textarea
+    id: environment
+    attributes:
+      label: Ambiente / Environment
+      description: SO da VPS, versão do Docker, storage usado (disco local, S3, MinIO...), instalação online ou offline.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "Ex.: `docker compose -f docker-compose.prod.yml -f docker-compose.docker-ops.prod.yml logs --tail 200 api worker`. Revise antes de colar."
+      render: text

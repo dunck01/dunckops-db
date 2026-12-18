@@ -21,8 +21,9 @@ entregue `dist/en/**/index.html` e `dist/pt-br/**/index.html` antes do fallback
 para `index.html` (veja `nginx.conf`).
 
 O site oficial é a landing de `get.dunckops.com`, servida pelo GitHub Pages do
-repositório de distribuição (`dunck01.github.io`). `pnpm site:publish` compila e
-pré-renderiza localmente (sem GitHub Actions) e substitui no repositório de
+repositório de distribuição (`dunck01.github.io`). O workflow Release (`.github/workflows/release.yml`)
+republica o site a cada push na `main` que muda `apps/site`; `pnpm site:publish` faz o
+mesmo localmente. Ele compila, pré-renderiza e substitui no repositório de
 distribuição apenas os caminhos do site; `install.sh`, `version.json`,
 `releases/` e `scripts/` continuam sendo do release. Publique só código já
 commitado.

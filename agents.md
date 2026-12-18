@@ -101,9 +101,9 @@ Prefer these executable `pnpm` scripts over guessing standard CLI commands:
   - Apply to DB: `pnpm db:update`
   - Revert DB: `pnpm db:rollback`
   - Remove Migration: `pnpm db:remove`
-- **Releases**: `pnpm release:next` (executes the PowerShell pipeline to bump versions, build, and push Docker images).
+- **Releases**: automatic from `main` via GitHub Actions (see CI/CD below); `pnpm release:next` is the local fallback (same pipeline: bump, build, push images, publish).
 - **Validation**: `pnpm contracts:check`, `pnpm secrets:check`, `pnpm ci:local`
-- **CI**: No GitHub Actions (all workflows parked in `infra/workflows-backup/`). Validation is local: `pnpm ci:local`. `pnpm release:next` always runs the local CI first (`validate-local.ps1 -SkipDockerBuild`) and aborts on failure; `-SkipLocalCi` is emergency-only.
+- **CI/CD (GitHub Actions, `.github/workflows/`)**: `ci.yml` validates every PR (same steps as `pnpm ci:local`, via `validate-local.ps1`). `release.yml` runs on every push to `main`: CI, then, if a `feat`/`fix`/`perf` commit landed since the last tag, publishes the next patch automatically (`release-next.ps1 -SkipLocalCi`) and republishes the landing when `apps/site` changed; "Run workflow" allows minor/major or a forced release. Secrets live in the `release` environment (main only): `AGENT_RELEASE_SIGNING_KEY_B64`, `DIST_DEPLOY_KEY` (write deploy key of `dunck01.github.io`), optional `GHCR_TOKEN`. So commit types matter: `docs`/`chore`/`refactor`/`test` never release. `codeql.yml` and `.github/dependabot.yml` cover security. `pnpm release:next` stays as the local fallback.
 - **Cross-platform scripts (Windows + Linux)**: pnpm scripts call `.ps1` via `node infra/scripts/run-ps.js <script>` (picks `pwsh`, falls back to `powershell.exe` on Windows). Never call `powershell.exe`/`cmd.exe` directly; use `/` in paths and `Join-Path`; guard Windows-only code with `$env:OS -eq 'Windows_NT'`.
 
 ## Engineering Quirks & Rules

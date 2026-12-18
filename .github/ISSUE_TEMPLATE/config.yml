@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Falha de segurança / Security vulnerability
+    url: https://github.com/dunck01/dunckops-db/security/advisories/new
+    about: Reporte em privado, nunca numa issue pública / Report privately, never in a public issue.
+  - name: Documentação / Documentation
+    url: https://get.dunckops.com
+    about: Instalação, atualização e perguntas frequentes / Install, update and FAQ.

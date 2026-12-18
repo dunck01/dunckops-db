@@ -138,9 +138,8 @@ Development defaults to prefix `dunckops-engine-copy-runtime` and empty version,
 retaining native tags `mysql-8.0`, `mysql-8.4`, `mariadb-10.11`, `mariadb-11.4`.
 Nonempty version appends `-<version>` in development too. Prefix overrides must
 be repository names, not tagged images; production overrides need matching
-versioned family tags already installed. Publish-local and Docker Build matrix
-build/push all four versioned tags and `-latest` aliases; release gating checks all four manifests.
-Workflow files under `infra/workflows-backup` are templates, not active CI jobs.
+versioned family tags already installed. Publish-local builds/pushes all four versioned tags and `-latest` aliases; release gating checks all four manifests.
+Releases are published by `.github/workflows/release.yml`, which runs this same publish-local pipeline.
 
 Agent integration must use the same optional suffix in BOTH capability inventory
 and native copy execution. Deployment changes do not prove that resolver change

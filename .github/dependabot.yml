@@ -1,0 +1,51 @@
+version: 2
+# Atualizações agrupadas e semanais para não inundar o repositório. Commits "chore" não geram
+# release sozinhos; correções de segurança entram no próximo release feat/fix.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore(ci)
+    groups:
+      actions:
+        patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: nuget
+    directories:
+      - /apps/api-dotnet
+      - /apps/docker-agent
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      nuget-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directories:
+      - /
+      - /apps/docker-agent
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(docker)
+    ignore:
+      # Versões de engine são escolhidas e validadas no lab; só patches entram por aqui.
+      - dependency-name: '*'
+        update-types: [version-update:semver-major, version-update:semver-minor]

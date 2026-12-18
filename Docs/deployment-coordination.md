@@ -60,7 +60,6 @@ never` constrains Compose startup only, not Docker API calls from Agent.
 ## Release evidence limits
 
 Build scripts/matrices and offline packaging define exact image references.
-Files in `infra/workflows-backup` are inactive templates until activated by owner.
 No registry publication, image pull/build, database bootstrap or certificate trust
 verification was performed by this deployment follow-up. Release needs matching
 Agent suffix integration, published manifests and independently trusted licensing

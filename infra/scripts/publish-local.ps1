@@ -1,5 +1,6 @@
 # infra/scripts/publish-local.ps1
-# Script para compilação e publicação local das imagens Docker, economizando cota do Actions.
+# Compila e publica uma versão: imagens no GHCR, assets em dunck01.github.io, tag e GitHub Release.
+# Normalmente roda no GitHub Actions (.github/workflows/release.yml); localmente via `pnpm release:next`.
 
 param (
     [string]$Version = "",
@@ -524,7 +525,7 @@ Write-Host "  -> Atualizando dunck01.github.io no GitHub..." -ForegroundColor Cy
 # SQL Server/Oracle removal: drop their root copies once (the versioned stubs above serve older updaters).
 $removedRootFiles = @(@("docker-compose.sqlserver-tls.yml", "scripts/sqlserver-profile.sh") | Where-Object { Test-Path -LiteralPath (Join-Path $DistRepoPath $_) })
 foreach ($file in $removedRootFiles) { Remove-Item -LiteralPath (Join-Path $DistRepoPath $file) -Force }
-Commit-And-Push $DistRepoPath "main" "chore: bump version to v$Version (local build)" @($VersionedAssetsPath, "version.json", "install.sh", "docker-compose.prod.yml", "docker-compose.docker-ops.prod.yml", "env.production.example", ".env.production.example", "scripts/update.sh", "scripts/rollback.sh", "scripts/backup-before-update.sh", "scripts/install-ports.sh" + $removedRootFiles)
+Commit-And-Push $DistRepoPath "main" "chore: bump version to v$Version" @($VersionedAssetsPath, "version.json", "install.sh", "docker-compose.prod.yml", "docker-compose.docker-ops.prod.yml", "env.production.example", ".env.production.example", "scripts/update.sh", "scripts/rollback.sh", "scripts/backup-before-update.sh", "scripts/install-ports.sh" + $removedRootFiles)
 
 # Sincronizar o repositório principal
 Write-Host "  -> Atualizando dunckops-db no GitHub..." -ForegroundColor Cyan
@@ -536,9 +537,9 @@ $MainStaged = git diff --cached --name-only
 if ([string]::IsNullOrWhiteSpace($MainStaged)) {
     Write-Host "  -> Sem alteracoes para commitar em dunckops-db" -ForegroundColor Yellow
 } else {
-    git commit -m "chore: release version v$Version (local build)"
+    git commit -m "chore: release version v$Version"
+    git push origin "$CurrentBranch"
 }
-git push origin "$CurrentBranch"
 git tag "v$Version"
 git push origin "v$Version"
 
