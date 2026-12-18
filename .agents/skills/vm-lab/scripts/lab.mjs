@@ -21,9 +21,16 @@ export function loadEnv() {
 }
 
 // One argv to multipass, one bash -c inside the VM: no host shell quoting differences between Linux and Windows.
+// Input travels base64-encoded inside the command: multipass.exe on Windows never forwards stdin EOF,
+// so `input` through a pipe hangs there. Large inputs: transfer a file instead.
 export function vm(env, script, { input } = {}) {
+  if (input !== undefined) {
+    const encoded = Buffer.from(input, 'utf8').toString('base64');
+    if (encoded.length > 24000) throw new Error('vm input too large for one command; use multipass transfer.');
+    script = `printf %s '${encoded}' | base64 -d | { ${script}\n}`;
+  }
   return execFileSync('multipass', ['exec', env.LAB_VM, '--', 'sudo', 'bash', '-c', script],
-    { encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
 }
 
 export const psql = (env, sql) => vm(env, `docker exec -i dunckops-postgres psql -U pitr -d pitr -v ON_ERROR_STOP=1 -P pager=off -f -`, { input: sql });
