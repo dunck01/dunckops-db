@@ -2,7 +2,7 @@ import { t } from '../lib/i18n';
 import { formatAlertType } from '../lib/alertMessage';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowUpCircle, Bell, ExternalLink, Loader2, LogOut } from 'lucide-react';
+import { ArrowUpCircle, Bell, ExternalLink, Heart, Loader2, LogOut, Star } from 'lucide-react';
 import { useAcknowledgeAlert, useAlerts } from '../hooks/useOperational';
 import { useLogout, useMe } from '../hooks/useAuth';
 import { isVersionGreater, useSystemVersion, useTriggerUpdate, useUpdateStatus } from '../hooks/useSystemUpdate';
@@ -12,7 +12,11 @@ import { useToast } from '../contexts/ToastContext';
 import { getApiErrorMessage } from '../lib/apiError';
 import { LanguageSelector } from './LanguageSelector';
 
-const releasesUrl = 'https://github.com/dunck01/projects-db-pitr/releases';
+const repoUrl = 'https://github.com/dunck01/dunckops-db';
+const releasesUrl = `${repoUrl}/releases`;
+// Static links only: no tracking, nothing loaded from outside, and sponsoring unlocks nothing.
+const sponsorUrl = 'https://github.com/sponsors/dunck01';
+const issuesUrl = `${repoUrl}/issues`;
 
 function getDisplayVersion(version?: string) {
   if (!version) return '...';
@@ -39,6 +43,7 @@ export function Header() {
   const critical = data?.alerts.find((alert) => alert.severity === 'critical');
   const [isVersionPanelOpen, setIsVersionPanelOpen] = useState(false);
   const displayVersion = getDisplayVersion(versionData?.version);
+  const supportLinks = versionData?.supportLinks === true;
   const currentVersionLabel = getDisplayVersion(versionData?.version);
   const updateOperation = updateStatus?.operation;
   const targetSurpassed = Boolean(updateOperation?.targetVersion && (updateStatus?.currentVersion || versionData?.version) && !isVersionGreater(updateOperation.targetVersion, updateStatus?.currentVersion || versionData?.version));
@@ -162,6 +167,20 @@ export function Header() {
                 {!canManageSettings && (
                   <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs leading-relaxed text-slate-400">{t("Você pode consultar a tag atual e as releases, mas apenas admin/owner pode iniciar atualizações.")}</p>
                 )}
+
+                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                  <p className="text-xs leading-relaxed text-slate-300">{t("O DunckOps é gratuito e open source (Apache-2.0). Se ele te ajuda, considere apoiar o projeto.")}</p>
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                    {supportLinks && (
+                      <a href={sponsorUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-pink-300 hover:text-pink-200">
+                        <Heart className="h-3.5 w-3.5" />{t("Apoiar o projeto")}</a>
+                    )}
+                    <a href={repoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-slate-300 hover:text-white">
+                      <Star className="h-3.5 w-3.5" />{t("Estrela no GitHub")}</a>
+                    <a href={issuesUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-slate-300 hover:text-white">
+                      <ExternalLink className="h-3.5 w-3.5" />{t("Reportar um problema")}</a>
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -190,6 +209,13 @@ export function Header() {
           <p className="text-xs font-medium text-slate-200">{me?.user?.name || t("Sessão")}</p>
           <p className="text-[11px] text-slate-500">{me?.member?.role || me?.authType}</p>
         </div>
+        {supportLinks && (
+          <a href={sponsorUrl} target="_blank" rel="noopener noreferrer"
+            className="hidden rounded-lg p-2 text-slate-400 transition-colors hover:bg-white/10 hover:text-pink-300 sm:inline-flex"
+            title={t("Apoiar o projeto (GitHub Sponsors). Opcional: não libera nada.")} aria-label={t("Apoiar o projeto")}>
+            <Heart className="h-5 w-5" />
+          </a>
+        )}
         <Link to="/alerts" className="relative rounded-lg p-2 text-slate-400 transition-colors hover:bg-white/10 hover:text-white" aria-label={t("Alertas")}>
           <Bell className="h-5 w-5" />
           {!!data?.pendingCount && <span className="absolute -right-1 -top-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">{data.pendingCount}</span>}

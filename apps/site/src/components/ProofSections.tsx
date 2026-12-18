@@ -309,7 +309,7 @@ function ArchitectureSection() {
             <div className="editorial-case border-primary-500/50 bg-primary-500/10 p-6">
               <Cloud className="h-7 w-7 text-primary-300" />
               <h3 className="mt-5 font-semibold text-white">{t('Painel DunckOps')}</h3>
-              <p className="mt-2 text-sm leading-6 text-slate-400">{t('API, agendador, painel web, banco de controle e MinIO local.')}</p>
+              <p className="mt-2 text-sm leading-6 text-slate-400">{t('API, agendador, painel web, banco de controle e volume de backups.')}</p>
             </div>
             <div className="flex items-center justify-center text-xs font-semibold uppercase tracking-widest text-slate-500">
               <span className="border border-white/10 bg-zinc-950 px-3 py-2">{t('Agente')}</span>

@@ -44,7 +44,7 @@ const faqItems: { question: string; answer: string }[] = [
   },
   {
     question: 'Preciso contratar infraestrutura e storage?',
-    answer: 'Sim: VPS, storage e tráfego ficam sob a sua contratação e controle. A instalação já vem com um MinIO local, e você pode usar S3, Cloudflare R2, S3 compatível, Azure Blob, SFTP ou disco local/NAS, com cópia em um segundo destino.',
+    answer: 'Sim: VPS, storage e tráfego ficam sob a sua contratação e controle. Os backups vão para o disco local da VPS por padrão, e você pode usar o seu próprio MinIO, S3, Cloudflare R2, S3 compatível, Azure Blob, SFTP ou um NAS, com cópia em um segundo destino.',
   },
   {
     question: 'O RPO e o RTO são garantidos?',

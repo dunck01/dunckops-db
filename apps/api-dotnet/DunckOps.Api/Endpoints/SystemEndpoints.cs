@@ -16,7 +16,13 @@ public class SystemEndpoints : IEndpoint
     {
         var group = app.MapGroup("/api/v1/system").WithTags("System").RequireAuthorization();
 
-        group.MapGet("/version", () => Results.Ok(new { version = AppVersionResolver.GetCurrentVersion() }));
+        // supportLinks: the panel shows a discreet static link to the project's sponsors page (no tracking, unlocks
+        // nothing). Installers that resell or white-label can hide it with DUNCKOPS_HIDE_SUPPORT_LINKS=true.
+        group.MapGet("/version", (Microsoft.Extensions.Configuration.IConfiguration configuration) => Results.Ok(new
+        {
+            version = AppVersionResolver.GetCurrentVersion(),
+            supportLinks = !string.Equals(configuration["DUNCKOPS_HIDE_SUPPORT_LINKS"], "true", System.StringComparison.OrdinalIgnoreCase)
+        }));
 
         group.MapGet("/engine-surface", async (IMediator mediator, HttpContext context) =>
             Results.Ok(await mediator.Send(new GetEngineSurfaceQuery(), context.RequestAborted)));

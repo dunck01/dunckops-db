@@ -78,7 +78,7 @@ public class GetBackupPreviewQueryHandler : IRequestHandler<GetBackupPreviewQuer
 
             if (database.StorageConfig is null && DunckOps.Application.Common.Helpers.StorageFallbackHelper.IsLocalEnvironmentEnabled(_configuration))
             {
-                database.StorageConfig = DunckOps.Application.Common.Helpers.StorageFallbackHelper.GetLocalMinioFallback(
+                database.StorageConfig = DunckOps.Application.Common.Helpers.StorageFallbackHelper.GetDefaultStorage(
                     database.CompanyId,
                     database.ProjectId,
                     database.Name,

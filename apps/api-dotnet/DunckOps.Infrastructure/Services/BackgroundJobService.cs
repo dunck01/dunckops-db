@@ -2578,7 +2578,7 @@ public class BackgroundJobService : IBackgroundJobService
 
         if (storage is null && DunckOps.Application.Common.Helpers.StorageFallbackHelper.IsLocalEnvironmentEnabled(_configuration))
         {
-            storage = DunckOps.Application.Common.Helpers.StorageFallbackHelper.GetLocalMinioFallback(
+            storage = DunckOps.Application.Common.Helpers.StorageFallbackHelper.GetDefaultStorage(
                 database.CompanyId,
                 database.ProjectId,
                 database.Name,

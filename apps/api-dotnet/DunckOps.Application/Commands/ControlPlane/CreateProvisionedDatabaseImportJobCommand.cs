@@ -202,8 +202,9 @@ public class CreateProvisionedDatabaseImportJobCommandHandler : IRequestHandler<
 
         var existingStorageId = await _context.StorageConfigs
             .Where(s => s.CompanyId == companyId && s.ProjectId == projectId)
-            // The form's default option is "MinIO Local Automático (Padrão)": honour it before any other project storage.
-            .OrderByDescending(s => s.Provider == StorageProvider.Minio && s.Name == "MinIO local")
+            // The form's default option is the project's automatic storage (bundled MinIO or local disk): honour it first.
+            .OrderByDescending(s => (s.Provider == StorageProvider.Minio && s.Name == StorageFallbackHelper.BundledMinioName)
+                || (s.Provider == StorageProvider.Local && s.Name == StorageFallbackHelper.DefaultLocalDiskName))
             .ThenByDescending(s => s.LastTestedAt.HasValue)
             .ThenByDescending(s => s.LastTestedAt)
             .ThenByDescending(s => s.CreatedAt)
@@ -215,7 +216,7 @@ public class CreateProvisionedDatabaseImportJobCommandHandler : IRequestHandler<
             return existingStorageId;
         }
 
-        var fallbackStorage = StorageFallbackHelper.GetLocalMinioFallback(
+        var fallbackStorage = StorageFallbackHelper.GetDefaultStorage(
             companyId,
             projectId,
             databaseName,

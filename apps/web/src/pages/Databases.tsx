@@ -927,9 +927,10 @@ export function Databases() {
                   setForm({ ...form, storageConfigId: e.target.value })
                 }
                 options={[
-                  { value: "", label: t("MinIO Local Automático (Padrão)") },
+                  { value: "", label: t("Padrão do projeto (automático)") },
                   ...(storages
-                    ?.filter((s: any) => s.name !== "MinIO local")
+                    // The automatic default (bundled MinIO on older installs, local disk otherwise) is the "" option.
+                    ?.filter((s: any) => !((s.provider === "minio" && s.name === "MinIO local") || (s.provider === "local" && s.name === "Disco local")))
                     .map((s: any) => ({ value: s.id, label: s.name })) || []),
                 ]}
               />

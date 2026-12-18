@@ -36,7 +36,9 @@ O painel self-hosted pode rodar em rede privada. Quando exposto, use HTTPS e COR
 
 O instalador publico fica em `https://get.dunckops.com/install.sh` e usa imagens publicas do GHCR. Os secrets locais da VPS e o token de setup (`DUNCKOPS_SETUP_TOKEN`, 64 caracteres aleatorios) sao gerados no `.env`, com permissao `600`. O instalador nao imprime secrets.
 
-O pacote self-hosted sobe os servicos locais necessarios por padrao: `dunckops-db` (Postgres), `minio`, `minio-init`, `api`, `worker`, `web` e `docker-agent`. Os dados ficam em volumes Docker persistentes da propria VPS.
+O pacote self-hosted sobe os servicos locais necessarios por padrao: `dunckops-db` (Postgres), `backups-init`, `api`, `worker`, `web` e `docker-agent`. Os dados ficam em volumes Docker persistentes da propria VPS. Cada projeto novo recebe o storage padrao "Disco local" (volume `dunckops-local-backups`, montado em `/backups`; NAS via `DUNCKOPS_BACKUP_NFS`). Para tirar os backups da VPS, cadastre um MinIO/S3 proprio, R2, Azure Blob ou SFTP e use-o como destino ou replica. Instalacoes anteriores a 0.1.188 mantem o MinIO embutido: o instalador e o `update.sh` detectam as credenciais `LOCAL_MINIO_*` no `.env` e gravam `COMPOSE_PROFILES=minio`.
+
+O painel mostra um link discreto e estatico para apoiar o projeto (GitHub Sponsors, sem rastreamento, nao libera nada). Para esconder, por exemplo em instalacoes entregues a clientes, defina `DUNCKOPS_HIDE_SUPPORT_LINKS=true` no `.env` e rode `docker compose up -d api`.
 
 ## Primeiro Acesso (`/setup`)
 

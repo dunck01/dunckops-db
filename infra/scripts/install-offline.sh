@@ -108,8 +108,6 @@ if [ ! -f .env ]; then
     sed -i '/^WEB_PORT=/d; /^API_PORT=/d; /^LOCAL_MINIO_API_PORT=/d; /^LOCAL_MINIO_CONSOLE_PORT=/d' .env
     set_env_value "DUNCKOPS_INSTALL_PORTS_PENDING" "true"
     set_env_value "DUNCKOPS_DB_PASSWORD" "$(new_db_password)"
-    set_env_value "LOCAL_MINIO_ACCESS_KEY" "dunckops$(random_secret | cut -c 1-16)"
-    set_env_value "LOCAL_MINIO_SECRET_KEY" "$(random_secret)"
     set_env_value "Encryption__MasterKey" "$(random_secret)"
     set_env_value "Jwt__Key" "$(random_secret)"
     set_env_value "DOCKER_AGENT_KEY" "$(random_secret)"
@@ -146,6 +144,7 @@ if [ -f "$BUNDLE_DIR/offline-images.env" ]; then
     done < "$BUNDLE_DIR/offline-images.env"
 fi
 source "$BUNDLE_DIR/install-ports.sh"
+configure_bundled_minio_profile
 detect_install_access_host offline
 configure_install_ports
 set_env_value "ENGINE_PROVISIONING_ALLOW_IMAGE_PULL" "false"
@@ -159,7 +158,7 @@ if [[ "${multi:-false}" != true && "${multi:-false}" != false ]]; then
     echo "ERRO: MULTI_ENGINE_OPERATIONS_ENABLED deve ser true ou false."
     exit 1
 fi
-COMPOSE_PROFILES= docker compose $COMPOSE_ARGS up --pull never -d
+COMPOSE_PROFILES="$(install_profiles)" docker compose $COMPOSE_ARGS up --pull never -d
 wait_install_ready
 
 echo "Instalacao offline concluida."

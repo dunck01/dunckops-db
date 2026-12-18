@@ -49,7 +49,7 @@ public class CreateProjectCommandHandler : IRequestHandler<CreateProjectCommand,
 
         if (StorageFallbackHelper.IsLocalEnvironmentEnabled(_configuration))
         {
-            var storage = StorageFallbackHelper.GetLocalMinioFallback(
+            var storage = StorageFallbackHelper.GetDefaultStorage(
                 request.CompanyId,
                 project.Id,
                 project.Name,

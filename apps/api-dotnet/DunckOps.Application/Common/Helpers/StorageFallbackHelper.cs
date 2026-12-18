@@ -42,6 +42,53 @@ public static class StorageFallbackHelper
         return configuration?["LOCAL_MINIO_INTERNAL_ENDPOINT"] ?? "http://minio:9000";
     }
 
+    public const string BundledMinioName = "MinIO local";
+    public const string DefaultLocalDiskName = "Disco local";
+
+    // The bundled MinIO only exists on installations created before it became optional; they keep its credentials in .env.
+    public static bool IsBundledMinioEnabled(IConfiguration? configuration)
+        => IsLocalEnvironmentEnabled(configuration)
+           && !string.IsNullOrWhiteSpace(configuration?["LOCAL_MINIO_ACCESS_KEY"])
+           && !string.IsNullOrWhiteSpace(configuration?["LOCAL_MINIO_SECRET_KEY"]);
+
+    // A project's automatic destination: the bundled MinIO where it exists, otherwise the local backups volume (/backups).
+    public static StorageConfig GetDefaultStorage(
+        Guid companyId,
+        Guid projectId,
+        string databaseName,
+        IConfiguration configuration,
+        IEncryptionService encryptionService)
+    {
+        if (IsBundledMinioEnabled(configuration))
+        {
+            return GetLocalMinioFallback(companyId, projectId, databaseName, configuration, encryptionService);
+        }
+
+        Secret Empty(string name) => new()
+        {
+            CompanyId = companyId,
+            Name = name,
+            EncryptedValue = encryptionService.Encrypt(""),
+            Provider = SecretProvider.Local
+        };
+
+        return new StorageConfig
+        {
+            CompanyId = companyId,
+            ProjectId = projectId,
+            Name = DefaultLocalDiskName,
+            Provider = StorageProvider.Local,
+            Endpoint = "",
+            Bucket = "local",
+            Region = "",
+            Prefix = "dunckops",
+            AccessKeySecret = Empty("storage-local-disk-access-key"),
+            SecretKeySecret = Empty("storage-local-disk-secret-key"),
+            Status = HealthStatus.Unknown,
+            LastTestedAt = null
+        };
+    }
+
     public static StorageConfig GetLocalMinioFallback(
         Guid companyId,
         Guid projectId,
@@ -69,7 +116,7 @@ public static class StorageFallbackHelper
         {
             CompanyId = companyId,
             ProjectId = projectId,
-            Name = "MinIO local",
+            Name = BundledMinioName,
             Provider = StorageProvider.Minio,
             Endpoint = configuration["LOCAL_MINIO_ENDPOINT"] ?? GetLocalMinioInternalEndpoint(configuration),
             Bucket = configuration["LOCAL_MINIO_BUCKET"] ?? "pitr-local",

@@ -187,7 +187,9 @@ try {
   ctx.pgLatest = (versions.data ?? []).find?.(v => v.isLatest)?.major ?? 17;
   console.log(`PostgreSQL padrão da tela: ${ctx.pgLatest}`);
   // The UI default sends no storage id and labels it "MinIO Local Automático (Padrão)".
-  const storages = [{ key: 'm', label: 'padrão', id: undefined, expect: 'MinIO local' }, { key: 'l', label: 'Local', id: ctx.local.id, expect: 'smk-local' }];
+  // Project default: the bundled MinIO on installations that still have it, the local disk otherwise.
+  const bundledMinio = sql("select count(*) from storage_configs where project_id = '" + ctx.project + "' and name = 'MinIO local'") !== '0';
+  const storages = [{ key: 'm', label: 'padrão', id: undefined, expect: bundledMinio ? 'MinIO local' : 'Disco local' }, { key: 'l', label: 'Local', id: ctx.local.id, expect: 'smk-local' }];
   // Local/NAS is where uid/permission bugs live: --quick keeps only it.
   for (const engine of engines) for (const st of quick ? storages.filter(x => x.key === 'l') : storages) {
     try { await engineCase(engine, st, ctx); } catch (e) { check(`${engine}/${st.label}: execução`, false, e.message.slice(0, 200)); }

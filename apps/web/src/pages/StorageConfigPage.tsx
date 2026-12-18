@@ -109,10 +109,10 @@ export function StorageConfigPage() {
     setForm({ name: '', provider: 'r2', endpoint: '', bucket: '', region: '', prefix: '', accessKeyId: '', secretAccessKey: '', replicationStorageConfigId: '', hostKeyFingerprint: '' });
   };
 
-  const startStorageSetup = (provider: 'minio' | 'r2') => {
+  const startStorageSetup = (provider: 'local' | 'r2') => {
     setEditingId(null);
     setForm({
-      name: provider === 'minio' ? t("MinIO local (primário)") : t("Cloudflare R2 (réplica)"),
+      name: provider === 'local' ? t("Disco local (primário)") : t("Cloudflare R2 (réplica)"),
       provider,
       endpoint: '',
       bucket: '',
@@ -185,7 +185,7 @@ export function StorageConfigPage() {
       <StorageReplicationGuide
         configs={configs || []}
         isActivating={testConfig.isPending || updateConfig.isPending}
-        onAddPrimary={() => startStorageSetup('minio')}
+        onAddPrimary={() => startStorageSetup('local')}
         onAddSecondary={() => startStorageSetup('r2')}
         onActivate={activateReplication}
       />

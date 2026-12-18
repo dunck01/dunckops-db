@@ -39,9 +39,7 @@ $images = @(
     "$Registry/$Owner/dunckops-web`:$Version",
     "$Registry/$Owner/dunckops-docker-agent`:$Version",
     "$Registry/$Owner/dunckops-backup-runtime`:$Version",
-    "postgres:17-alpine",
-    "cgr.dev/chainguard/minio@sha256:4692462f35d97d7e82c30371d82f057703c5d9489bcae726010594c812f2d285",
-    "cgr.dev/chainguard/minio-client@sha256:a552f9a01603b3db647712ae056e8bb4c04800365707f5bd4abffa05c9e4198e"
+    "postgres:17-alpine"
 )
 
 if ($MultiEngineOperations) {

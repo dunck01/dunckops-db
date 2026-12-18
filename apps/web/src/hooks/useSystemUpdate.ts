@@ -6,8 +6,11 @@ export type { UpdateStatusDto } from '@dunckops/contracts';
 
 export interface SystemVersionDto {
   version: string;
+  /** Discreet link to the project's sponsors page; false when the installation hides it. */
+  supportLinks?: boolean;
 }
-export function isVersionGreater(v1?: string, v2?: string): boolean {
+
+export function isVersionGreater(v1?: string, v2?: string): boolean {
   if (!v1 || !v2) return false;
   const p1 = v1.replace(/^[vV]/, '').split('.').map(n => parseInt(n, 10) || 0);
   const p2 = v2.replace(/^[vV]/, '').split('.').map(n => parseInt(n, 10) || 0);

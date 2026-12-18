@@ -22,7 +22,7 @@
 5. Abra `/setup` apenas em dominio HTTPS do proxy existente ou localhost via tunel SSH indicado no resumo. Nunca envie token/senha por HTTP publico.
 
 Portas padrao ocupadas em instalacao nova recebem alternativas livres desde `9003`.
-Web, API e ambas portas MinIO sao verificadas e persistidas no `.env`; reinstalacao
+Web e API (e as portas do MinIO embutido, so em instalacoes antigas que ja o tem) sao verificadas e persistidas no `.env`; reinstalacao
 preserva valores existentes. Escolha explicita: `sudo env WEB_PORT=9200 bash install-offline.sh`.
 Diagnostico remoto usa IPv4 local de rota/interface, sem consulta externa; nao garante
 acesso por firewall/NAT. Sem endereco, use host/DNS administrativo conhecido.
@@ -32,8 +32,8 @@ por servico, timeout 3s e pausa 2s), nao alcance externo.
 Conflito explicito interrompe instalacao, sem parar outros servicos. Requer `curl` e `ss`
 (`iproute2`) ou `netstat` (`net-tools`). Coolify/proxy/firewall nao sao alterados;
 proxy HTTPS existente pode ser configurado manualmente para porta Web escolhida.
-Endpoint externo MinIO gerado acompanha binding selecionado; configuracao explicita
-de `LOCAL_MINIO_EXTERNAL_ENDPOINT` permanece intacta.
+Instalacoes novas nao sobem MinIO: os backups vao para o volume de disco local (`/backups`, ou NAS via
+`DUNCKOPS_BACKUP_NFS`) ou para um S3/MinIO proprio cadastrado no painel.
 
 Na sua maquina, edite acesso SSH real e mantenha tunel ativo:
 
@@ -47,7 +47,7 @@ no resumo, inclusive IPv6/binding restrito; porta local deve estar livre.
 Para diretorio personalizado, use `sudo env DUNCKOPS_INSTALL_DIR=/seu/diretorio WEB_PORT=9200 bash /caminho/real/install-offline.sh`.
 Conflitos imprimem caminho absoluto do bundle e preservam diretorio de instalacao.
 
-O bundle inclui dependencias da plataforma: API, Worker, Web, Docker Agent, runtime de backup, PostgreSQL 17 interno e MinIO. Imagens e ferramentas de engines de clientes ficam sob responsabilidade do operador.
+O bundle inclui dependencias da plataforma: API, Worker, Web, Docker Agent, runtime de backup e PostgreSQL 17 interno. Imagens e ferramentas de engines de clientes ficam sob responsabilidade do operador.
 
 ## Imagens Core opcionais
 

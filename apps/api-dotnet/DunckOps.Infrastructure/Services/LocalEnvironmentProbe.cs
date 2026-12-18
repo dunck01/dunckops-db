@@ -34,12 +34,15 @@ public sealed class LocalEnvironmentProbe : ILocalEnvironmentProbe
         var backupRuntime = dockerAgent.Status == "healthy"
             ? await CheckBackupRuntimeAsync(cancellationToken)
             : new LocalDependencyStatus("unhealthy", "Docker Agent indisponível; runtime de backup não pode ser verificado.");
-        var minio = await CheckMinioAsync(cancellationToken);
+        // Installations without the bundled MinIO keep backups on the local disk: nothing to probe.
+        var minio = DunckOps.Application.Common.Helpers.StorageFallbackHelper.IsBundledMinioEnabled(_configuration)
+            ? await CheckMinioAsync(cancellationToken)
+            : new LocalDependencyStatus("disabled", "MinIO embutido não instalado; o storage padrão é o disco local.");
         var postgresDemo = dockerAgent.Status == "healthy"
             ? await CheckPostgresDemoAsync(cancellationToken)
             : new LocalDependencyStatus("unhealthy", "Docker Agent indisponível; PostgreSQL demo não pode ser verificado.");
 
-        var ready = new[] { dockerAgent, backupRuntime, minio, postgresDemo }.All(item => item.Status == "healthy");
+        var ready = new[] { dockerAgent, backupRuntime, minio, postgresDemo }.All(item => item.Status is "healthy" or "disabled");
         return new LocalEnvironmentStatusDto(enabled, ready, dockerAgent, backupRuntime, minio, postgresDemo);
     }
 

@@ -52,7 +52,7 @@ export function StorageReplicationGuide({
         </div>
       </CardHeader>
       <CardContent className="space-y-5">
-        <p className="max-w-3xl text-sm leading-relaxed text-slate-300">{t("Use o MinIO na VPS como destino primário para restores rápidos e um storage externo, como Cloudflare R2, como cópia de segurança fora da VPS.")}</p>
+        <p className="max-w-3xl text-sm leading-relaxed text-slate-300">{t("Use o disco local da VPS (ou o seu próprio MinIO) como destino primário para restores rápidos e um storage externo, como Cloudflare R2, como cópia de segurança fora da VPS.")}</p>
 
         <div className="grid gap-3 lg:grid-cols-3">
           <div className="rounded-xl border border-white/10 bg-black/20 p-4">
@@ -60,9 +60,9 @@ export function StorageReplicationGuide({
               <HardDrive className="h-4 w-4" />
               <span className="text-xs font-semibold uppercase tracking-wide">{t("1. Primário")}</span>
             </div>
-            <p className="text-sm font-medium text-slate-100">{t("MinIO na VPS")}</p>
+            <p className="text-sm font-medium text-slate-100">{t("Disco local da VPS")}</p>
             <p className="mt-1 text-xs leading-relaxed text-slate-400">{t("Recebe os backups e logs de transação primeiro. É a origem preferida nos restores.")}</p>
-            <Button type="button" variant="secondary" size="sm" className="mt-3" onClick={onAddPrimary}>{t("Adicionar MinIO")}</Button>
+            <Button type="button" variant="secondary" size="sm" className="mt-3" onClick={onAddPrimary}>{t("Adicionar disco local")}</Button>
           </div>
 
           <div className="rounded-xl border border-white/10 bg-black/20 p-4">

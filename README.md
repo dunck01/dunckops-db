@@ -12,7 +12,7 @@ A distribuição pública (`install.sh`, `update.sh`, `version.json`, compose po
 - **Restore:** sempre em um banco novo, isolado e já protegido, com prova de igualdade dos dados. PostgreSQL também tem branches e banco espelho com atraso (5 min a 24 h).
 - **Verificação recorrente:** os backups são restaurados em ambiente isolado (diária, semanal ou manual) e o resultado vira alerta.
 - **Bancos externos e em nuvem** (RDS, Cloud SQL, Atlas): dumps lógicos nativos criptografados para PostgreSQL, MySQL, MariaDB e MongoDB, com prova de restore semanal e restauração em banco gerenciado. Sem PITR.
-- **Destinos de storage:** S3, Cloudflare R2, MinIO (vem na instalação), S3 compatível, Azure Blob, SFTP e disco local/NAS, com réplica em segundo destino e retenção GFS (hora, dia, semana, mês e ano).
+- **Destinos de storage:** S3, Cloudflare R2, MinIO próprio, S3 compatível, Azure Blob, SFTP e disco local/NAS, com réplica em segundo destino e retenção GFS (hora, dia, semana, mês e ano).
 - **Servidores remotos:** agente dedicado via SSH para PostgreSQL e bancos nativos vazios criados no servidor; backup, PITR, verificação e restore passam pelo túnel do agente.
 - **Operação:** alertas (e-mail, webhook, Slack, Teams, Discord, Telegram, Mattermost), cliente SQL, explorador de tabelas, métricas, papéis por usuário, 2FA, tokens de API, log de auditoria, atualização pelo painel, instalação offline Enterprise e interface em pt-BR e en.
 
@@ -47,7 +47,7 @@ Limites e detalhes por motor: `agents.md` ("Current Engine Surface") e `Docs/eng
 
 ### Instalacao em VPS
 
-O fluxo de instalacao usa imagens publicas no GHCR. O instalador gera os secrets locais e o token de setup (`DUNCKOPS_SETUP_TOKEN`) no `.env` privado da VPS (permissao `600`) e sobe Postgres/MinIO junto com a plataforma. Primeiro acesso em `/setup`: informe o token e crie a empresa e o Owner. Demais usuarios usam contas locais da VPS.
+O fluxo de instalacao usa imagens publicas no GHCR. O instalador gera os secrets locais e o token de setup (`DUNCKOPS_SETUP_TOKEN`) no `.env` privado da VPS (permissao `600`) e sobe o Postgres de controle junto com a plataforma. Primeiro acesso em `/setup`: informe o token e crie a empresa e o Owner. Demais usuarios usam contas locais da VPS.
 
 ```bash
 # Defina DUNCKOPS_VERSION com uma release X.Y.Z realmente publicada, sem v; nunca latest.
@@ -129,7 +129,7 @@ pnpm release:next      # roda ci:local, publica imagens no GHCR e os arquivos de
 ## Portas na VPS e Coolify
 
 Instaladores online e offline verificam sockets TCP e portas publicadas pelo Docker.
-Padroes: Web `9000`, API `9100`, MinIO API `9002`, console `9001`.
+Padroes: Web `9000`, API `9100` (instalacoes antigas com MinIO embutido: MinIO API `9002`, console `9001`).
 Em instalacao nova, padrao ocupado recebe primeira alternativa livre desde `9003`,
 sem reutilizar portas dos outros servicos. Valores escolhidos ficam no `.env` da
 instalacao e aparecem no resumo como bindings completos.
@@ -152,8 +152,9 @@ Compose sao preservados conforme projeto efetivo, diretorio e servico; atualizac
 ignora overrides de portas herdados do shell e usa `.env`/defaults do Compose.
 Aceita `PORTA`, `IPv4:PORTA` e `[IPv6]:PORTA`, incluindo valores entre aspas e
 comentarios inline conforme parser do Compose. Bindings restritos nunca viram wildcard.
-Endpoint externo MinIO e derivado do binding quando nao configurado; override
-`LOCAL_MINIO_EXTERNAL_ENDPOINT` permanece intacto.
+Instalacoes novas nao sobem MinIO: os backups ficam no volume de disco local (`/backups`, ou NAS via
+`DUNCKOPS_BACKUP_NFS`) ou num S3/MinIO proprio cadastrado no painel. Instalacoes anteriores a 0.1.188
+mantem o MinIO embutido (`COMPOSE_PROFILES=minio`) e as portas `LOCAL_MINIO_*`.
 CORS personalizado permanece intacto. Comparacoes IPv6 ambiguas falham conservadoramente.
 
 Preflight exige `ss` (pacote `iproute2`) ou `netstat` (`net-tools`), `curl` e acesso ao Docker.

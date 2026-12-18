@@ -80,7 +80,7 @@ export function HomeInstallSection() {
             </div>
             <h3 className="font-semibold text-slate-100 mb-1">{t('1 comando')}</h3>
             <p className="text-sm text-slate-500 leading-relaxed">
-              {t('Sem dependências manuais. O instalador baixa as imagens públicas do GHCR e configura PostgreSQL, MinIO e o agente.')}
+              {t('Sem dependências manuais. O instalador baixa as imagens públicas do GHCR e configura PostgreSQL, o volume de backups e o agente.')}
             </p>
           </div>
 
