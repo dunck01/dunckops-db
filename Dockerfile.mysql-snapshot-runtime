@@ -1,4 +1,4 @@
-FROM docker.io/percona/percona-xtrabackup:8.4.0-7@sha256:bf1478c188271b2478faddb92a27e8378364b672b8e399c0df1c17fef8cb0ceb
+FROM docker.io/percona/percona-xtrabackup:8.4.0-8.1@sha256:705f034942d730caefc1ba90727159522f34c5ff38a483c296f8247ba0360a1c
 USER root
 RUN microdnf install -y python3 && microdnf clean all \
     && xtrabackup --version 2>&1 | grep -F '8.4.0-7'
