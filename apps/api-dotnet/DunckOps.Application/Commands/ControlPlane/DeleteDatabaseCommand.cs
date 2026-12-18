@@ -25,6 +25,7 @@ public class DeleteDatabaseCommandHandler : IRequestHandler<DeleteDatabaseComman
     private readonly ISender _sender;
     private readonly IRemoteEngineProvisioner _remoteProvisioner;
     private readonly IEngineJobPersistence? _enginePersistence;
+    private readonly ILogicalBackupService? _logicalBackups;
 
     public DeleteDatabaseCommandHandler(
         IApplicationDbContext context,
@@ -35,8 +36,10 @@ public class DeleteDatabaseCommandHandler : IRequestHandler<DeleteDatabaseComman
         IEngineCatalogService engineCatalog,
         ISender sender,
         IRemoteEngineProvisioner remoteProvisioner,
-        IEngineJobPersistence? enginePersistence = null)
+        IEngineJobPersistence? enginePersistence = null,
+        ILogicalBackupService? logicalBackups = null)
     {
+        _logicalBackups = logicalBackups;
         _sender = sender;
         _remoteProvisioner = remoteProvisioner;
         _enginePersistence = enginePersistence;
@@ -77,6 +80,13 @@ public class DeleteDatabaseCommandHandler : IRequestHandler<DeleteDatabaseComman
             throw new BusinessException(LocalizedText.Select(
                 "Remova a instância junto com os dados para impedir novos arquivos após a limpeza.",
                 "Remove the instance together with its data to prevent new files after cleanup."), "database.delete_storage_requires_stop");
+        // Logical dumps live under their own key prefix, outside the database's storage folder: delete them explicitly,
+        // and never while one is still being written (it would land after the cleanup as an orphan).
+        if (request.DeleteStorageContent && await _context.LogicalBackups.AnyAsync(b => selectedIds.Contains(b.DatabaseInstanceId) &&
+                (b.Status == "pending" || b.Status == "running"), cancellationToken))
+            throw new ConflictException(LocalizedText.Select(
+                "Aguarde o backup lógico em andamento terminar antes de excluir o banco com o conteúdo do storage.",
+                "Wait for the running logical backup to finish before deleting the database together with its storage content."), "logical_backup.in_progress");
         if (_enginePersistence != null && selectedDatabases.Any(d => d.Engine == DatabaseEngine.Mongodb))
         {
             var mongoSourceIds = await _engineContext.EngineSources.AsNoTracking()
@@ -117,6 +127,14 @@ public class DeleteDatabaseCommandHandler : IRequestHandler<DeleteDatabaseComman
             }
 
             var databaseIds = databasesToDelete.Select(d => d.Id).ToList();
+            if (_logicalBackups != null)
+            {
+                var logicalBackupIds = await _context.LogicalBackups.AsNoTracking()
+                    .Where(b => b.CompanyId == request.CompanyId && databaseIds.Contains(b.DatabaseInstanceId))
+                    .Select(b => b.Id).ToListAsync(cancellationToken);
+                foreach (var logicalBackupId in logicalBackupIds)
+                    await _logicalBackups.DeleteAsync(request.CompanyId, logicalBackupId, cancellationToken);
+            }
             var storageConfigIds = new HashSet<Guid>(databasesToDelete
                 .Where(d => d.StorageConfigId.HasValue)
                 .Select(d => d.StorageConfigId!.Value));
