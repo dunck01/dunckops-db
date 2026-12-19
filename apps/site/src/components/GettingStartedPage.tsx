@@ -72,7 +72,7 @@ export function GettingStartedPage() {
             <KeyRound className="h-5 w-5 text-primary-300" />
             <h2 className="mt-4 text-lg font-semibold text-slate-100">{t('Primeiro acesso')}</h2>
             <p className="mt-2 text-sm leading-6 text-slate-400">
-              {t('Leia o token com')} <code className={code}>sudo grep '^DUNCKOPS_SETUP_TOKEN=' /opt/dunckops/.env</code>{t(', abra /setup e crie a empresa e o Owner. Não compartilhe o token nem o coloque na URL.')}
+              {t('Abra o link mostrado no final da instalação e crie a conta de administrador. Sem o link, abra /setup e cole o token de')} <code className={code}>sudo grep '^DUNCKOPS_SETUP_TOKEN=' /opt/dunckops/.env</code>.
             </p>
           </article>
 

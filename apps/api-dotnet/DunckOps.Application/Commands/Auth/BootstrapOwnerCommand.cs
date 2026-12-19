@@ -26,7 +26,11 @@ public sealed class BootstrapOwnerCommandHandler(
         if (await context.Companies.AsNoTracking().AnyAsync(cancellationToken))
             throw new BusinessException(DunckOps.Application.Common.Helpers.LocalizedText.Select("Sistema já configurado.", "System already configured."), "setup.already_configured");
 
-        var result = await mediator.Send(new RegisterCommand(request.CompanyName, request.AdminName,
+        // The first-run screen only asks for the administrator; the organization can be renamed later in Settings.
+        var companyName = string.IsNullOrWhiteSpace(request.CompanyName)
+            ? DunckOps.Application.Common.Helpers.LocalizedText.Select("Minha organização", "My organization")
+            : request.CompanyName.Trim();
+        var result = await mediator.Send(new RegisterCommand(companyName, request.AdminName,
             request.AdminEmail, request.AdminPassword, request.Phone), cancellationToken);
         await provisioning.CommitAsync(cancellationToken);
         return result;

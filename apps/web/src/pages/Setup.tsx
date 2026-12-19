@@ -10,39 +10,57 @@ import { useSetup, useSetupStatus } from '../hooks/useAuth';
 import { getApiErrorMessage } from '../lib/apiError';
 import { LanguageSelector } from '../components/LanguageSelector';
 
+// The installer prints /setup#token=<token>: the fragment never reaches the server or proxy logs.
+// Read it once and drop it from the address bar so it is not left in history or screenshots.
+function takeTokenFromLink(): string {
+  const match = /(?:^#|&)token=([^&]+)/.exec(window.location.hash);
+  if (!match) return '';
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  try {
+    return decodeURIComponent(match[1]).trim();
+  } catch {
+    return '';
+  }
+}
+
 export function Setup() {
   const status = useSetupStatus();
   const setup = useSetup();
-  const [setupToken, setSetupToken] = useState('');
-  const [form, setForm] = useState({ companyName: '', adminName: '', adminEmail: '', adminPassword: '' });
+  const [linkToken] = useState(takeTokenFromLink);
+  const [typedToken, setTypedToken] = useState('');
+  const [form, setForm] = useState({ adminName: '', adminEmail: '', adminPassword: '' });
   const [error, setError] = useState<string | null>(null);
 
   if (status.isSuccess && status.data.installed) return <Navigate to="/login" replace />;
 
   const setupAvailable = status.isSuccess && status.data.installed === false && status.data.setupAvailable === true;
+  // `grep` on the .env shows the value in quotes; accept a pasted line or quoted value too.
+  const setupToken = linkToken || typedToken.trim().replace(/^DUNCKOPS_SETUP_TOKEN=/, '').replace(/^["']|["']$/g, '');
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!setupAvailable) return;
     setError(null);
     try {
-      await setup.mutateAsync({ ...form, setupToken: setupToken.trim() });
+      await setup.mutateAsync({ ...form, setupToken });
       window.location.href = localizedPath('/');
     } catch (err) {
-      setError(getApiErrorMessage(err, t("Não foi possível criar a empresa e o Owner.")));
+      setError(getApiErrorMessage(err, t("Não foi possível criar a conta de administrador.")));
     }
   };
 
   return (
     <div className="ops-login-screen flex min-h-screen items-center justify-center p-6">
-      <div className="w-full max-w-lg space-y-6">
+      <div className="w-full max-w-md space-y-6">
         <div className="flex justify-end"><LanguageSelector /></div>
         <div className="text-center text-white">
-          <img src="/logo.svg" alt="DunckOps" className="mx-auto mb-4 h-12 w-12" />
-          <h1 className="text-3xl font-bold">{t("Configurar instalação")}</h1>
-          <p className="mt-2 text-sm text-slate-300">{t("Crie a empresa e o Owner desta instalação. Equipe e usuários são gerenciados localmente.")}</p>
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20">
+            <img src="/logo.svg" alt="DunckOps" className="h-8 w-8" />
+          </div>
+          <h1 className="text-3xl font-bold tracking-tight">{t("Bem-vindo ao DunckOps")}</h1>
+          <p className="mt-2 text-sm text-slate-300">{t("Crie a conta de administrador para começar. Você poderá convidar sua equipe depois.")}</p>
         </div>
-        {status.isPending && <p role="status" className="text-sm text-slate-300">{t("Verificando a instalação...")}</p>}
+        {status.isPending && <p role="status" className="text-center text-sm text-slate-300">{t("Verificando a instalação...")}</p>}
         {status.isError && (
           <FormAlert variant="error">{t("Não foi possível verificar a instalação. Configuração bloqueada por segurança.")}<Button type="button" variant="secondary" size="sm" className="mt-2" onClick={() => void status.refetch()}>{t("Tentar novamente")}</Button>
           </FormAlert>
@@ -52,17 +70,20 @@ export function Setup() {
         )}
         {setupAvailable && (
           <Card className="shadow-2xl">
-            <CardHeader><CardTitle>{t("Empresa e Owner")}</CardTitle></CardHeader>
+            <CardHeader><CardTitle>{t("Conta de administrador")}</CardTitle></CardHeader>
             <CardContent>
               <form onSubmit={submit} className="space-y-3">
-                <Input label={t("Token de instalação")} type="password" autoComplete="off" value={setupToken} onChange={(event) => setSetupToken(event.target.value)} required />
-                <p className="text-xs text-slate-400">{t("Valor de DUNCKOPS_SETUP_TOKEN no arquivo .env da instalação (permissão 600). Leia em sessão administrativa privada e não compartilhe.")}</p>
-                <Input label={t("Nome da empresa")} value={form.companyName} onChange={(event) => setForm({ ...form, companyName: event.target.value })} required />
-                <Input label={t("Nome do Owner")} value={form.adminName} onChange={(event) => setForm({ ...form, adminName: event.target.value })} required />
-                <Input label={t("Email do Owner")} type="email" autoComplete="email" value={form.adminEmail} onChange={(event) => setForm({ ...form, adminEmail: event.target.value })} required />
-                <Input label={t("Senha do Owner")} type="password" autoComplete="new-password" minLength={8} value={form.adminPassword} onChange={(event) => setForm({ ...form, adminPassword: event.target.value })} required />
-                <p className="text-xs text-slate-400">{t("Owner administra esta empresa e os usuários locais.")}</p>
-                <Button type="submit" isLoading={setup.isPending}>{t("Criar empresa e Owner")}</Button>
+                {!linkToken && (
+                  <>
+                    <Input label={t("Token de instalação")} type="password" autoComplete="off" value={typedToken} onChange={(event) => setTypedToken(event.target.value)} required />
+                    <p className="text-xs text-slate-400">{t("Use o link exibido no final da instalação. Sem ele, copie o valor com: sudo grep DUNCKOPS_SETUP_TOKEN /opt/dunckops/.env")}</p>
+                  </>
+                )}
+                <Input label={t("Seu nome")} autoComplete="name" value={form.adminName} onChange={(event) => setForm({ ...form, adminName: event.target.value })} required />
+                <Input label={t("Email")} type="email" autoComplete="email" value={form.adminEmail} onChange={(event) => setForm({ ...form, adminEmail: event.target.value })} required />
+                <Input label={t("Senha")} type="password" autoComplete="new-password" minLength={8} value={form.adminPassword} onChange={(event) => setForm({ ...form, adminPassword: event.target.value })} required />
+                <p className="text-xs text-slate-400">{t("Mínimo de 8 caracteres.")}</p>
+                <Button type="submit" className="w-full" isLoading={setup.isPending}>{t("Criar conta e entrar")}</Button>
               </form>
               {error && <FormAlert variant="error" className="mt-3">{error}</FormAlert>}
             </CardContent>

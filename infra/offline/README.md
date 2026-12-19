@@ -63,12 +63,12 @@ de operacao correspondentes. O agente anuncia imagens locais e nao baixa imagens
 de engine quando `ENGINE_PROVISIONING_ALLOW_IMAGE_PULL=false`; Compose usa
 `up --pull never`.
 
-Secrets ficam em `/opt/dunckops/.env` (ou `DUNCKOPS_INSTALL_DIR/.env`), com permissao `600`; nunca sao impressos pelo instalador. `DUNCKOPS_SETUP_TOKEN` e gerado aleatoriamente com 64 caracteres e permanece estavel em reinstalacoes/atualizacoes.
+Secrets ficam em `/opt/dunckops/.env` (ou `DUNCKOPS_INSTALL_DIR/.env`), com permissao `600`; o instalador mostra apenas o link de primeiro acesso, com o token de setup no fragmento (`/setup#token=...`). `DUNCKOPS_SETUP_TOKEN` e gerado aleatoriamente com 64 caracteres e permanece estavel em reinstalacoes/atualizacoes.
 
 ## Primeiro acesso
 
-1. Em sessao administrativa privada, consulte `DUNCKOPS_SETUP_TOKEN` no `.env`, por exemplo com `sudo grep '^DUNCKOPS_SETUP_TOKEN=' /opt/dunckops/.env`. Nao compartilhe arquivo, screenshots ou logs. Copie valor sem aspas delimitadoras.
-2. Abra `/setup`, informe o token no campo de senha (nunca na URL) e defina empresa, nome, email e senha do Owner local.
+1. Abra o link mostrado no final da instalacao (`http://<ip>:9000/setup#token=...`). Sem ele, abra `/setup` e cole o valor de `sudo grep '^DUNCKOPS_SETUP_TOKEN=' /opt/dunckops/.env`.
+2. Informe nome, email e senha: essa conta e o Owner local. A organizacao pode ser renomeada depois em Configuracoes.
 3. Apos o bootstrap, use o login local da VPS; nao ha `/setup` em instancia ja configurada.
 
 ## Atualizacoes

@@ -1,7 +1,7 @@
 import { t } from '../lib/i18n';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -25,6 +25,10 @@ export function Login() {
   if (me.data?.user) {
     return <Navigate to="/" replace />;
   }
+  // A fresh installation has no account to log in with: go straight to creating the administrator.
+  if (setupStatus.isSuccess && setupStatus.data.installed === false) {
+    return <Navigate to="/setup" replace />;
+  }
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -42,8 +46,6 @@ export function Login() {
     });
   };
 
-  const setupPending = setupStatus.isSuccess && setupStatus.data.installed === false;
-
   return (
     <div className="ops-login-screen flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-md space-y-6">
@@ -56,13 +58,6 @@ export function Login() {
           <h1 className="text-3xl font-bold tracking-tight">DunckOps Platform</h1>
           <p className="mt-2 text-sm text-slate-300">{t("Acesse a malha operacional de bancos, backups e restores.")}</p>
         </div>
-
-        {setupPending && (
-          <FormAlert variant="info">
-            {t("Esta instalação ainda não foi configurada.")}{' '}
-            <Link to="/setup" className="underline">{t("Criar a empresa e o Owner")}</Link>
-          </FormAlert>
-        )}
 
         <Card className="shadow-2xl">
           <CardHeader>

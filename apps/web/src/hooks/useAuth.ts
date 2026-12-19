@@ -174,7 +174,7 @@ export function useSetupStatus() {
 export function useSetup() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (data: { companyName: string; adminName: string; adminEmail: string; adminPassword: string; setupToken: string }) => {
+    mutationFn: async (data: { companyName?: string; adminName: string; adminEmail: string; adminPassword: string; setupToken: string }) => {
       const res = await api.post('/setup', data, { _skipAuthRefresh: true } as ApiRequestOptions);
       return res.data as SessionResponse;
     },

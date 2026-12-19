@@ -27,7 +27,7 @@ public class SetupEndpoints : IEndpoint
         group.MapPost("/", async (SetupRequest request, MediatR.IMediator mediator, HttpContext httpContext) =>
         {
             var command = new BootstrapOwnerCommand(
-                CompanyName: request.CompanyName,
+                CompanyName: request.CompanyName ?? "",
                 AdminName: request.AdminName,
                 AdminEmail: request.AdminEmail,
                 AdminPassword: request.AdminPassword,
@@ -74,4 +74,4 @@ public class SetupEndpoints : IEndpoint
     }
 }
 
-public record SetupRequest(string CompanyName, string AdminName, string AdminEmail, string AdminPassword, string? SetupToken = null);
+public record SetupRequest(string? CompanyName, string AdminName, string AdminEmail, string AdminPassword, string? SetupToken = null);

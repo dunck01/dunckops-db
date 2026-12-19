@@ -88,9 +88,9 @@ export function HomeInstallSection() {
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-500/10 ring-1 ring-primary-500/20 mb-4">
               <KeyRound className="h-5 w-5 text-primary-400" />
             </div>
-            <h3 className="font-semibold text-slate-100 mb-1">{t('Primeiro acesso em /setup')}</h3>
+            <h3 className="font-semibold text-slate-100 mb-1">{t('Primeiro acesso pelo link')}</h3>
             <p className="text-sm text-slate-500 leading-relaxed">
-              {t('Abra o painel, informe o token gerado no .env da instalação e crie a empresa e o Owner. Sem cadastro externo.')}
+              {t('Abra o link mostrado no final da instalação e crie a conta de administrador com nome, email e senha. Sem cadastro externo.')}
             </p>
           </div>
 

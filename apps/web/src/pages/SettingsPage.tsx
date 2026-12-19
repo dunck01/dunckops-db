@@ -8,7 +8,7 @@ import {
 } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
-import { useCompany } from "../hooks/useCompany";
+import { useCompany, useUpdateCompany } from "../hooks/useCompany";
 import {
   useNotificationSettings,
   useUpdateNotificationSettings,
@@ -253,10 +253,8 @@ export function SettingsPage() {
                 <p className="text-xs text-slate-500 mt-1">{t("v0.2.0 — Fase 2: Automação")}</p>
               </div>
               <div className="rounded-xl border border-white/5 bg-white/[0.02] p-4">
-                <p className="text-xs uppercase tracking-[0.18em] text-slate-500">{t("Empresa")}</p>
-                <p className="mt-2 text-base font-semibold text-slate-50">
-                  {company?.name || "—"}
-                </p>
+                <p className="text-xs uppercase tracking-[0.18em] text-slate-500">{t("Organização")}</p>
+                <CompanyNameField name={company?.name} canEdit={canManageSettings} />
                 <p className="text-xs text-slate-500 mt-1">
                   ID:{" "}
                   <span className="font-mono">{company?.id?.slice(0, 8)}…</span>
@@ -651,5 +649,39 @@ export function SettingsPage() {
       {/* Tab: Membros */}
       {activeTab === "members" && canManageMembers && <MembersSettings />}
     </div>
+  );
+}
+
+function CompanyNameField({ name, canEdit }: { name?: string; canEdit: boolean }) {
+  const update = useUpdateCompany();
+  const { success, error: toastError } = useToast();
+  const [draft, setDraft] = useState<string | null>(null);
+
+  if (draft === null) {
+    return (
+      <div className="mt-2 flex items-center gap-2">
+        <p className="min-w-0 truncate text-base font-semibold text-slate-50">{name || "—"}</p>
+        {canEdit && name && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => setDraft(name)}>{t("Renomear")}</Button>
+        )}
+      </div>
+    );
+  }
+
+  const save = () => {
+    const value = draft.trim();
+    if (!value || value === name) { setDraft(null); return; }
+    update.mutate({ name: value }, {
+      onSuccess: () => { setDraft(null); success(t("Organização renomeada.")); },
+      onError: (error) => toastError(getApiErrorMessage(error, t("Não foi possível renomear a organização."))),
+    });
+  };
+
+  return (
+    <form className="mt-2 flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); save(); }}>
+      <Input aria-label={t("Nome da organização")} value={draft} maxLength={160} onChange={(event) => setDraft(event.target.value)} autoFocus />
+      <Button type="submit" size="sm" isLoading={update.isPending}>{t("Salvar")}</Button>
+      <Button type="button" variant="ghost" size="sm" onClick={() => setDraft(null)}>{t("Cancelar")}</Button>
+    </form>
   );
 }

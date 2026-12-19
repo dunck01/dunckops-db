@@ -21,6 +21,6 @@ Ambientes locais ou internos podem expor todas as rotas para testes integrados, 
 
 - Rotas sensiveis continuam protegidas por sessao/API key, RBAC e escopo de tenant.
 - CORS em producao deve usar allowlist.
-- `DUNCKOPS_SETUP_TOKEN` fica apenas no `.env` (permissao `600`) e nunca em logs ou URLs.
+- `DUNCKOPS_SETUP_TOKEN` fica no `.env` (permissao `600`). O instalador o mostra uma vez no terminal, como fragmento do link de primeiro acesso (`/setup#token=...`): o fragmento nao e enviado ao servidor nem aparece em logs de proxy, a tela o remove da barra de endereco e o token deixa de valer quando o primeiro administrador existe.
 - O scheduler operacional roda somente no ambiente DunckOps.
 - `/metrics`, Swagger UI e endpoints internos devem ser protegidos por rede, proxy ou ambiente.

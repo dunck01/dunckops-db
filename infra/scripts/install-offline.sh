@@ -162,8 +162,6 @@ COMPOSE_PROFILES="$(install_profiles)" docker compose $COMPOSE_ARGS up --pull ne
 wait_install_ready
 
 echo "Instalacao offline concluida."
-report_install_access setup
-echo "Token de instalacao: DUNCKOPS_SETUP_TOKEN no arquivo $INSTALL_DIR/.env (permissao 600)."
-echo "Consulte esse arquivo apenas em sessao administrativa privada; nao compartilhe o token nem logs contendo secrets."
-echo "Em /setup, informe esse token para criar a empresa e o Owner local."
 echo "Para atualizar, baixe e execute um novo bundle offline."
+echo ""
+report_install_access setup
