@@ -10,8 +10,8 @@ import { useSetup, useSetupStatus } from '../hooks/useAuth';
 import { getApiErrorMessage } from '../lib/apiError';
 import { LanguageSelector } from '../components/LanguageSelector';
 
-// The installer prints /setup#token=<token>: the fragment never reaches the server or proxy logs.
-// Read it once and drop it from the address bar so it is not left in history or screenshots.
+// Only when the operator set DUNCKOPS_SETUP_TOKEN: the installer then prints /setup#token=<token>. The fragment never
+// reaches the server or proxy logs; read it once and drop it from the address bar so it is not left in history or screenshots.
 function takeTokenFromLink(): string {
   const match = /(?:^#|&)token=([^&]+)/.exec(window.location.hash);
   if (!match) return '';
@@ -34,6 +34,7 @@ export function Setup() {
   if (status.isSuccess && status.data.installed) return <Navigate to="/login" replace />;
 
   const setupAvailable = status.isSuccess && status.data.installed === false && status.data.setupAvailable === true;
+  const askToken = setupAvailable && status.data.requiresSetupToken === true && !linkToken;
   // `grep` on the .env shows the value in quotes; accept a pasted line or quoted value too.
   const setupToken = linkToken || typedToken.trim().replace(/^DUNCKOPS_SETUP_TOKEN=/, '').replace(/^["']|["']$/g, '');
 
@@ -66,17 +67,17 @@ export function Setup() {
           </FormAlert>
         )}
         {status.isSuccess && !setupAvailable && (
-          <FormAlert variant="error">{t("Configuração indisponível: defina DUNCKOPS_SETUP_TOKEN (32+ caracteres) no .env da instalação e reinicie a API.")}</FormAlert>
+          <FormAlert variant="error">{t("Configuração indisponível: DUNCKOPS_SETUP_TOKEN no .env da instalação deve ter 32+ caracteres ou ficar vazio. Ajuste e reinicie a API.")}</FormAlert>
         )}
         {setupAvailable && (
           <Card className="shadow-2xl">
             <CardHeader><CardTitle>{t("Conta de administrador")}</CardTitle></CardHeader>
             <CardContent>
               <form onSubmit={submit} className="space-y-3">
-                {!linkToken && (
+                {askToken && (
                   <>
                     <Input label={t("Token de instalação")} type="password" autoComplete="off" value={typedToken} onChange={(event) => setTypedToken(event.target.value)} required />
-                    <p className="text-xs text-slate-400">{t("Use o link exibido no final da instalação. Sem ele, copie o valor com: sudo grep DUNCKOPS_SETUP_TOKEN /opt/dunckops/.env")}</p>
+                    <p className="text-xs text-slate-400">{t("Esta instalação exige o token definido em DUNCKOPS_SETUP_TOKEN. Copie o valor com: sudo grep DUNCKOPS_SETUP_TOKEN /opt/dunckops/.env")}</p>
                   </>
                 )}
                 <Input label={t("Seu nome")} autoComplete="name" value={form.adminName} onChange={(event) => setForm({ ...form, adminName: event.target.value })} required />

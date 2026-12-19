@@ -114,17 +114,21 @@ if [ ! -f .env ]; then
 fi
 
 chmod 600 .env
-# Keep the bootstrap token and credentials across bundle upgrades.
+# Optional first-owner token: kept only when the operator set one (DUNCKOPS_SETUP_TOKEN). Without it, whoever opens
+# /setup first creates the administrator, so the installer tells the operator to do it right away.
 setup_token="$(read_env_value Setup__Token)"
 setup_token="${setup_token:-$(read_env_value DUNCKOPS_SETUP_TOKEN)}"
 setup_token="${setup_token:-${Setup__Token:-${DUNCKOPS_SETUP_TOKEN:-}}}"
-setup_token="${setup_token:-$(random_secret)}"
-if [[ ${#setup_token} -lt 32 || -z "${setup_token//[[:space:]]/}" || "$setup_token" == *[$'\r\n']* ]]; then
-    echo "ERRO: token de setup deve ter pelo menos 32 caracteres e ser seguro para .env."
-    exit 1
+if [[ -n "${setup_token//[[:space:]]/}" ]]; then
+    if [[ ${#setup_token} -lt 32 || "$setup_token" == *[$'\r\n']* ]]; then
+        echo "ERRO: DUNCKOPS_SETUP_TOKEN deve ter pelo menos 32 caracteres e ser seguro para .env (ou ficar vazio)."
+        exit 1
+    fi
+    set_env_value "DUNCKOPS_SETUP_TOKEN" "$setup_token"
+    export DUNCKOPS_SETUP_TOKEN="$setup_token" Setup__Token="$setup_token"
+else
+    unset DUNCKOPS_SETUP_TOKEN Setup__Token
 fi
-set_env_value "DUNCKOPS_SETUP_TOKEN" "$setup_token"
-export DUNCKOPS_SETUP_TOKEN="$setup_token" Setup__Token="$setup_token"
 
 set_env_value "REGISTRY_OWNER" "dunck01"
 set_env_value "DUNCKOPS_VERSION" "$BUNDLE_VERSION"

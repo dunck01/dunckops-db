@@ -34,7 +34,7 @@ O painel self-hosted pode rodar em rede privada. Quando exposto, use HTTPS e COR
 
 ## Instalacao
 
-O instalador publico fica em `https://get.dunckops.com/install.sh` e usa imagens publicas do GHCR. Os secrets locais da VPS e o token de setup (`DUNCKOPS_SETUP_TOKEN`, 64 caracteres aleatorios) sao gerados no `.env`, com permissao `600`. Ao final, o instalador mostra o link de primeiro acesso (`http://<ip>:9000/setup#token=...`); nenhum outro secret e impresso.
+O instalador publico fica em `https://get.dunckops.com/install.sh` e usa imagens publicas do GHCR. Os secrets locais da VPS sao gerados no `.env`, com permissao `600`, e nenhum deles e impresso. Ao final, o instalador mostra o endereco de primeiro acesso (`http://<ip>:9000/setup`).
 
 O pacote self-hosted sobe os servicos locais necessarios por padrao: `dunckops-db` (Postgres), `backups-init`, `api`, `worker`, `web` e `docker-agent`. Os dados ficam em volumes Docker persistentes da propria VPS. Cada projeto novo recebe o storage padrao "Disco local" (volume `dunckops-local-backups`, montado em `/backups`; NAS via `DUNCKOPS_BACKUP_NFS`). Para tirar os backups da VPS, cadastre um MinIO/S3 proprio, R2, Azure Blob ou SFTP e use-o como destino ou replica. Instalacoes anteriores a 0.1.188 mantem o MinIO embutido: o instalador e o `update.sh` detectam as credenciais `LOCAL_MINIO_*` no `.env` e gravam `COMPOSE_PROFILES=minio`.
 
@@ -42,17 +42,17 @@ O painel mostra um link discreto e estatico para apoiar o projeto (GitHub Sponso
 
 ## Primeiro Acesso (`/setup`)
 
-Online e offline usam o mesmo fluxo. Abra o link mostrado no final da instalacao e informe nome, email e senha: essa conta e o Owner. A organizacao e criada como "Minha organizacao" e pode ser renomeada em Configuracoes. Abrir o painel antes do setup leva direto a `/setup`. Equipe e demais usuarios acessam com contas locais desta VPS. Nao ha seed legado de admin nem cadastro anonimo de administrador; instancia ja configurada nao pode repetir o bootstrap.
+Online e offline usam o mesmo fluxo. Abra o endereco mostrado no final da instalacao e informe nome, email e senha: essa conta e o Owner. A organizacao e criada como "Minha organizacao" e pode ser renomeada em Configuracoes. Abrir o painel antes do setup leva direto a `/setup`. Equipe e demais usuarios acessam com contas locais desta VPS. Nao ha seed legado de admin; instancia ja configurada nao pode repetir o bootstrap.
 
-- API recebe `Setup__Token` a partir de `Setup__Token` ou `DUNCKOPS_SETUP_TOKEN`; minimo 32 caracteres e aleatorio. Instaladores escapam valores para `.env` sem executar seu conteudo.
-- Para deploy manual, defina o token no `.env` antes de subir os containers; sem token valido, `/setup` fica indisponivel.
+- Ate a primeira conta existir, quem abrir `/setup` pode cria-la (como Coolify e similares). Crie a conta logo apos instalar, antes de divulgar o endereco.
+- Opcional: para fechar essa janela, defina `DUNCKOPS_SETUP_TOKEN` (alias `Setup__Token`, minimo 32 caracteres) no `.env` antes de subir os containers. Com ele, o instalador mostra `/setup#token=...` e a tela exige o token. Valor curto demais deixa `/setup` indisponivel. Instaladores escapam valores para `.env` sem executar seu conteudo.
 - Ambientes isolados usam `infra/scripts/install-offline.sh`, distribuido no [bundle offline](../../infra/offline/README.md).
 
-O token vai no fragmento do link (depois de `#`): o navegador nao o envia ao servidor nem a proxies, a tela o tira da barra de endereco e ele perde o efeito quando o primeiro administrador e criado. Sem o link, abra `/setup` e cole o valor de `sudo grep '^DUNCKOPS_SETUP_TOKEN=' /opt/dunckops/.env` (aspas sao ignoradas). Para uso continuo, publique o painel atras de HTTPS ou use tunel SSH. Nao publique `.env`, `docker inspect` ou saida de `docker compose config`, pois podem conter secrets.
+Com o token opcional, ele vai no fragmento do link (depois de `#`): o navegador nao o envia ao servidor nem a proxies, a tela o tira da barra de endereco e ele perde o efeito quando o primeiro administrador e criado. Sem o link, a tela pede o valor de `sudo grep '^DUNCKOPS_SETUP_TOKEN=' /opt/dunckops/.env` (aspas sao ignoradas). Para uso continuo, publique o painel atras de HTTPS ou use tunel SSH. Nao publique `.env`, `docker inspect` ou saida de `docker compose config`, pois podem conter secrets.
 
 ## Atualizacao E Recuperacao
 
-Instaladores reutilizam o token persistido, inclusive o alias `Setup__Token`, com prioridade sobre variaveis do processo. `scripts/update.sh` preserva `.env` e volumes; nao gera novos IDs. Faca backup privado de `.env` junto dos dados e restaure ambos na mesma instalacao. Nao apague `.env` entre bundles.
+Instaladores nao geram token de setup; se o `.env` tiver um (inclusive o alias `Setup__Token`), ele e mantido, com prioridade sobre variaveis do processo. `scripts/update.sh` preserva `.env` e volumes; nao gera novos IDs. Faca backup privado de `.env` junto dos dados e restaure ambos na mesma instalacao. Nao apague `.env` entre bundles.
 
 ## Imagens Proprias E Agente Remoto
 

@@ -165,4 +165,4 @@ mode. Linking existing containers does not prove provisioning,
 copy, backup, restore or PITR readiness. Always use current server capabilities.
 
 Offline bundles carry no license key: the first owner is created at `/setup`
-with the installer-generated `DUNCKOPS_SETUP_TOKEN`, exactly like online installs.
+by the first visitor (or with the optional `DUNCKOPS_SETUP_TOKEN`), exactly like online installs.

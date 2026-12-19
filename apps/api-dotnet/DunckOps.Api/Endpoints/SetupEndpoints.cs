@@ -21,7 +21,7 @@ public class SetupEndpoints : IEndpoint
         group.MapGet("/status", async (IApplicationDbContext context, IConfiguration configuration, HttpContext httpContext) =>
         {
             var hasCompany = await context.Companies.AsNoTracking().AnyAsync(httpContext.RequestAborted);
-            return Results.Ok(new { installed = hasCompany, setupAvailable = !hasCompany && SetupAuthorization.IsConfigured(configuration), requiresSetupToken = true });
+            return Results.Ok(new { installed = hasCompany, setupAvailable = !hasCompany && SetupAuthorization.IsAvailable(configuration), requiresSetupToken = SetupAuthorization.RequiresToken(configuration) });
         }).AllowAnonymous().RequireRateLimiting("sensitive");
 
         group.MapPost("/", async (SetupRequest request, MediatR.IMediator mediator, HttpContext httpContext) =>

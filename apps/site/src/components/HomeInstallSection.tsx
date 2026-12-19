@@ -90,7 +90,7 @@ export function HomeInstallSection() {
             </div>
             <h3 className="font-semibold text-slate-100 mb-1">{t('Primeiro acesso pelo link')}</h3>
             <p className="text-sm text-slate-500 leading-relaxed">
-              {t('Abra o link mostrado no final da instalação e crie a conta de administrador com nome, email e senha. Sem cadastro externo.')}
+              {t('Abra o endereço mostrado no final da instalação e crie a conta de administrador com nome, email e senha. Sem cadastro externo.')}
             </p>
           </div>
 

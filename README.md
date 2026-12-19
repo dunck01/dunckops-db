@@ -47,7 +47,7 @@ Limites e detalhes por motor: `agents.md` ("Current Engine Surface") e `Docs/eng
 
 ### Instalacao em VPS
 
-O fluxo de instalacao usa imagens publicas no GHCR. O instalador gera os secrets locais e o token de setup (`DUNCKOPS_SETUP_TOKEN`) no `.env` privado da VPS (permissao `600`) e sobe o Postgres de controle junto com a plataforma. Ao final, o instalador mostra o link de primeiro acesso: abra, informe nome, email e senha e pronto. Demais usuarios usam contas locais da VPS.
+O fluxo de instalacao usa imagens publicas no GHCR. O instalador gera os secrets locais no `.env` privado da VPS (permissao `600`) e sobe o Postgres de controle junto com a plataforma. Ao final, o instalador mostra o endereco do painel: abra, informe nome, email e senha e pronto. Demais usuarios usam contas locais da VPS.
 
 ```bash
 # Defina DUNCKOPS_VERSION com uma release X.Y.Z realmente publicada, sem v; nunca latest.

@@ -89,7 +89,7 @@ Shared by Codex, Antigravity, Grok, Claude Code (`.claude/skills` links here) an
 - DunckOps is open source under Apache-2.0 and fully self-hosted. There is no license, plan, entitlement, quota or commercial service: every feature is available to every installation.
 - Never add license checks, plan gates, phone-home calls, telemetry, billing or upsell UI. A limit must come from a real technical constraint, configuration or capacity, never from a commercial tier.
 - Donations (GitHub Sponsors) appear in the panel only as static links: the heart icon in the header and the open source note in the version panel (`Header.tsx`), hidden with `DUNCKOPS_HIDE_SUPPORT_LINKS=true`. Never a tab, banner, pop-up, reminder, counter or click tracking, and sponsoring never unlocks anything.
-- The first owner is created at `/setup` with the installer-generated `DUNCKOPS_SETUP_TOKEN`; all users are local accounts.
+- The first owner is created at `/setup` by the first visitor (optional `DUNCKOPS_SETUP_TOKEN` closes that window); all users are local accounts.
 - Public distribution: images on GHCR and installer/update assets at `get.dunckops.com` (published by the release), whose landing is `apps/site` (published separately with `pnpm site:publish`), offline bundle attached to the GitHub Release. Contributions follow `CONTRIBUTING.md`; never commit secrets, lab addresses or personal data.
 
 ## Key Developer Commands
