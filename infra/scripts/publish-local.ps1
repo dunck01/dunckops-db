@@ -322,7 +322,7 @@ $Registry = "ghcr.io"
 # Forks publish under their own GHCR owner: set REGISTRY_OWNER (and their own agent signing key).
 $Owner = if ($env:REGISTRY_OWNER) { $env:REGISTRY_OWNER.Trim().ToLowerInvariant() } else { "dunck01" }
 if ($Owner -notmatch '^[a-z0-9][a-z0-9-]{0,38}$') { throw "REGISTRY_OWNER invalido: $Owner" }
-$Images = @("api", "worker", "web", "docker-agent", "backup-runtime", "engine-artifacts-runtime", "mysql-snapshot-runtime", "mariadb-snapshot-runtime", "mysql-operations-runtime", "mariadb-operations-runtime", "mongo-operations-runtime", "cassandra-operations-runtime")
+$Images = @("api", "worker", "web", "docker-agent", "control-db", "backup-runtime", "engine-artifacts-runtime", "mysql-snapshot-runtime", "mariadb-snapshot-runtime", "mysql-operations-runtime", "mariadb-operations-runtime", "mongo-operations-runtime", "cassandra-operations-runtime")
 $CopyVariants = @(
     @{ variant = "mysql-8.0"; engineImage = "docker.io/library/mysql:8.0.46" },
     @{ variant = "mysql-8.4"; engineImage = "docker.io/library/mysql:8.4.11" },
@@ -361,6 +361,7 @@ $Matrix = @(
     @{ name = "worker"; dockerfile = "Dockerfile.dotnet-worker"; context = "." },
     @{ name = "web"; dockerfile = "Dockerfile.web"; context = "." },
     @{ name = "docker-agent"; dockerfile = "apps/docker-agent/Dockerfile"; context = "apps/docker-agent" },
+    @{ name = "control-db"; dockerfile = "infra/docker/control-db/Dockerfile"; context = "infra/docker/control-db" },
     @{ name = "backup-runtime"; dockerfile = "Dockerfile.backup-runtime"; context = "." },
     @{ name = "engine-artifacts-runtime"; dockerfile = "Dockerfile.engine-artifacts-runtime"; context = "." },
     @{ name = "mysql-snapshot-runtime"; dockerfile = "Dockerfile.mysql-snapshot-runtime"; context = "." },
@@ -380,6 +381,10 @@ foreach ($item in $Matrix) {
     }
     if ($item.name -in @("web", "docker-agent")) {
         $buildArgs += "--no-cache"
+    }
+    if ($item.name -eq "control-db") {
+        # Always start from the current postgres:17-alpine so security fixes reach new installations.
+        $buildArgs += @("--pull", "--label", "org.opencontainers.image.version=$Version")
     }
     if ($item.name -eq "docker-agent") {
         $buildArgs += @("--build-arg", "REGISTRY_OWNER=$Owner")
