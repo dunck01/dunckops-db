@@ -38,6 +38,7 @@ internal static class SecurityHelper
                !path.Equals("/api/v1/auth/mfa/setup", StringComparison.OrdinalIgnoreCase) &&
                !path.Equals("/api/v1/auth/mfa/verify", StringComparison.OrdinalIgnoreCase) &&
                !path.Equals("/api/v1/auth/accept-invite", StringComparison.OrdinalIgnoreCase) &&
+               !path.Equals("/api/v1/auth/reset-password", StringComparison.OrdinalIgnoreCase) &&
                !path.Equals("/api/v1/setup", StringComparison.OrdinalIgnoreCase) &&
                !path.Equals("/api/v1/setup/offline-request", StringComparison.OrdinalIgnoreCase);
     }

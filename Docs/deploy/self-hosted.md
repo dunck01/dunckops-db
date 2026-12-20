@@ -50,6 +50,21 @@ Online e offline usam o mesmo fluxo. Abra o endereco mostrado no final da instal
 
 Com o token opcional, ele vai no fragmento do link (depois de `#`): o navegador nao o envia ao servidor nem a proxies, a tela o tira da barra de endereco e ele perde o efeito quando o primeiro administrador e criado. Sem o link, a tela pede o valor de `sudo grep '^DUNCKOPS_SETUP_TOKEN=' /opt/dunckops/.env` (aspas sao ignoradas). Para uso continuo, publique o painel atras de HTTPS ou use tunel SSH. Nao publique `.env`, `docker inspect` ou saida de `docker compose config`, pois podem conter secrets.
 
+## Esqueci A Senha
+
+Nao ha recuperacao por email. Membros pedem a um Owner/Admin a redefinicao em Configuracoes > Membros. O Owner (ou o unico administrador) gera no servidor um codigo de uso unico:
+
+```bash
+sudo docker exec -it dunckops-api dunckops reset-password voce@email.com
+```
+
+- O codigo vale 30 minutos e uma unica vez; so o mais recente funciona. No banco fica apenas o hash SHA-256.
+- Use-o em "Esqueci minha senha" na tela de login, ou abra `http://<endereco-do-painel>/reset-password#token=<codigo>`.
+- Trocar a senha encerra todas as sessoes abertas da conta e zera o bloqueio por tentativas.
+- Perdeu o app autenticador? Acrescente `--disable-mfa`; configure o MFA de novo depois de entrar.
+- Emissao e uso ficam no log de auditoria (`auth.password_reset.issued` / `auth.password_reset.completed`).
+- So quem tem root no servidor consegue rodar o comando, e quem tem root ja controla banco, `.env` e backups: nada novo fica exposto na web.
+
 ## Atualizacao E Recuperacao
 
 Instaladores nao geram token de setup; se o `.env` tiver um (inclusive o alias `Setup__Token`), ele e mantido, com prioridade sobre variaveis do processo. `scripts/update.sh` preserva `.env` e volumes; nao gera novos IDs. Faca backup privado de `.env` junto dos dados e restaure ambos na mesma instalacao. Nao apague `.env` entre bundles.

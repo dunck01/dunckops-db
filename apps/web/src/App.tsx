@@ -83,6 +83,9 @@ const JobDetailPage = lazy(() =>
 const Login = lazy(() =>
   import("./pages/Login").then((module) => ({ default: module.Login })),
 );
+const ResetPassword = lazy(() =>
+  import("./pages/ResetPassword").then((module) => ({ default: module.ResetPassword })),
+);
 const Setup = lazy(() =>
   import("./pages/Setup").then((module) => ({ default: module.Setup })),
 );
@@ -122,6 +125,7 @@ function App() {
       <Routes>
         <Route path="/setup" element={<Setup />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route element={<Layout />}>
           <Route path="/" element={<DashboardRedirect />} />
           <Route path="/dashboard" element={<Dashboard />} />

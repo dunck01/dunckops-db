@@ -30,7 +30,14 @@ Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
     .CreateBootstrapLogger();
 
-var builder = WebApplication.CreateBuilder(args);
+// `dunckops reset-password <email>` runs a one-off recovery command instead of the web server.
+var recoveryCli = DunckOps.Api.Cli.PasswordRecoveryCli.Parse(args);
+if (recoveryCli is { IsHelp: true })
+{
+    Environment.ExitCode = recoveryCli.PrintHelp();
+    return;
+}
+var builder = WebApplication.CreateBuilder(recoveryCli is null ? args : Array.Empty<string>());
 
 builder.Host.UseSerilog((context, services, configuration) => configuration
     .ReadFrom.Configuration(context.Configuration)
@@ -351,6 +358,11 @@ builder.Services.AddHangfire(config => config
 // O Worker dedicado processara a fila do Hangfire
 
 var app = builder.Build();
+if (recoveryCli is not null)
+{
+    Environment.ExitCode = await recoveryCli.RunAsync(app.Services);
+    return;
+}
 if (initializeDatabaseOnStartup)
 {
     using var scope = app.Services.CreateScope();

@@ -1,7 +1,7 @@
 import { t } from '../lib/i18n';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -84,6 +84,7 @@ export function Login() {
                 />
                 {errorMessage && <FormAlert variant="error">{errorMessage}</FormAlert>}
                 <Button type="submit" className="w-full" isLoading={localLogin.isPending}>{t("Entrar")}</Button>
+                <Link to="/reset-password" className="block text-center text-sm text-slate-500 hover:underline">{t("Esqueci minha senha")}</Link>
               </form>
             )}
             {mfa && <MfaVerification {...mfa} />}

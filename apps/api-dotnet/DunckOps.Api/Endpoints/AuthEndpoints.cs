@@ -263,6 +263,18 @@ public class AuthEndpoints : IEndpoint
             await mediator.Send(command);
             return Results.Ok(new { success = true });
         }).AllowAnonymous().RequireRateLimiting("auth");
+
+        // Consumes a single-use link issued on the server (`dunckops reset-password <email>`).
+        group.MapPost("/reset-password", async (ResetPasswordRequest request, IMediator mediator, HttpContext context) =>
+        {
+            var command = new ResetPasswordCommand(
+                request.Token ?? string.Empty,
+                request.Password ?? string.Empty,
+                context.Connection.RemoteIpAddress?.ToString(),
+                context.Request.Headers.UserAgent.ToString());
+            await mediator.Send(command);
+            return Results.Ok(new { success = true });
+        }).AllowAnonymous().RequireRateLimiting("auth");
     }
 
     private static void SetAuthCookies(HttpContext context, string accessToken, string refreshToken, DateTime refreshExpiresAt)
@@ -316,3 +328,4 @@ public record InviteRequest(
     DunckOps.Domain.Enums.CompanyRole Role,
     System.Collections.Generic.List<DunckOps.Application.Commands.Identity.DatabaseAccessInput>? DatabaseAccess = null);
 public record AcceptInviteRequest(string Token, string Password);
+public record ResetPasswordRequest(string? Token, string? Password);

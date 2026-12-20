@@ -6,7 +6,7 @@ import { isEngineAvailable } from './engineAvailability';
 
 type RetriableRequestConfig = InternalAxiosRequestConfig & { _retry?: boolean; _skipAuthRefresh?: boolean };
 
-const publicAuthPaths = ['/auth/login', '/auth/register', '/auth/mfa/setup', '/auth/mfa/verify', '/auth/refresh', '/auth/sso/callback', '/auth/accept-invite'];
+const publicAuthPaths = ['/auth/login', '/auth/register', '/auth/mfa/setup', '/auth/mfa/verify', '/auth/refresh', '/auth/sso/callback', '/auth/accept-invite', '/auth/reset-password'];
 const csrfExemptPaths = [
   ...publicAuthPaths,
   '/setup',

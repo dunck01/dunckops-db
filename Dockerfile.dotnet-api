@@ -41,6 +41,8 @@ RUN apt-get update \
 RUN groupadd --gid 1001 appgroup \
     && useradd --uid 1001 --gid appgroup --no-create-home appuser
 RUN mkdir -p /var/lib/dunckops/sql-public && chown 1001:1001 /var/lib/dunckops/sql-public
+# Server-side admin commands: `docker exec -it dunckops-api dunckops reset-password <email>`.
+RUN printf '#!/bin/sh\nexec dotnet /app/DunckOps.Api.dll "$@"\n' > /usr/local/bin/dunckops && chmod 755 /usr/local/bin/dunckops
 
 # Copy published output from build stage
 COPY --from=build --chown=appuser:appgroup /app/publish .

@@ -160,6 +160,16 @@ export interface SetupStatus {
   requiresSetupToken: boolean;
 }
 
+// Finishes a password reset issued on the server (`dunckops reset-password <email>`).
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: async (payload: { token: string; password: string }) => {
+      const res = await api.post('/auth/reset-password', payload);
+      return res.data as { success: boolean };
+    },
+  });
+}
+
 export function useSetupStatus() {
   return useQuery({
     queryKey: ['setup', 'status'],
