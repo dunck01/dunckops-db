@@ -524,6 +524,7 @@ public class CreateDatabaseInstanceCommandHandler : IRequestHandler<CreateDataba
                 {
                     provisionDatabase.SetContainerId(provisionedContainer.Id);
                 }
+                if (cloneResult.BindAddress is { } bindAddress) provisionDatabase.SetPublishedEndpoint(bindAddress, cloneResult.HostPort);
                 provisionDatabase.UpdateVersion(version);
                 if (provisionStorageConfigId.HasValue)
                 {

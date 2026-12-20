@@ -54,6 +54,10 @@ var backupRuntimeImage = app.Configuration["BACKUP_RUNTIME_IMAGE"] ?? "dunckops-
 var postgresRuntimeImagePrefix = app.Configuration["POSTGRES_RUNTIME_IMAGE_PREFIX"] ?? "dunckops-postgres-runtime";
 var backupRuntimeNetwork = app.Configuration["BACKUP_RUNTIME_NETWORK"]
     ?? app.Configuration["ENGINE_PROVISIONING_NETWORK"];
+// Same rule as the other engines: databases listen only on this server unless the operator opts in.
+var postgresBindAddress = app.Configuration["ENGINE_PROVISIONING_BIND_ADDRESS"] is { Length: > 0 } configuredBind ? configuredBind.Trim() : "127.0.0.1";
+if (!System.Net.IPAddress.TryParse(postgresBindAddress, out _))
+    throw new InvalidOperationException("ENGINE_PROVISIONING_BIND_ADDRESS must be an IP address.");
 var localBackupVolume = app.Configuration["DUNCKOPS_LOCAL_BACKUP_VOLUME"] ?? "dunckops-local-backups";
 var agentKey = app.Configuration["AGENT_KEY"];
 TimeSpan BackupRuntimeTimeout()
@@ -325,6 +329,7 @@ app.MapPost("/api/postgres-imports/preflight", async ([FromBody] PostgresImportC
     }
 
     var effectiveNetwork = await ResolveEffectiveDockerNetworkAsync(client, backupRuntimeNetwork, cancellationToken);
+    source = await ResolveManagedPostgresSourceAsync(client, source, effectiveNetwork, cancellationToken);
 
     // psql is protocol-compatible across supported server majors and discovers the exact
     // pg_dump image before any destination container is created.
@@ -402,7 +407,11 @@ app.MapPost("/api/postgres-imports/execute", async ([FromBody] DockerPostgresImp
     }
 
     var effectiveNetwork = await ResolveEffectiveDockerNetworkAsync(client, backupRuntimeNetwork, cancellationToken);
-    request = request with { Target = await ResolvePostgresImportTargetAsync(client, request, effectiveNetwork, cancellationToken) };
+    request = request with
+    {
+        Source = await ResolveManagedPostgresSourceAsync(client, request.Source, effectiveNetwork, cancellationToken),
+        Target = await ResolvePostgresImportTargetAsync(client, request, effectiveNetwork, cancellationToken)
+    };
 
     // Prove the route to the destination before exporting anything from the source.
     var targetProbe = await RunPostgresClientCommandAsync(
@@ -1255,7 +1264,7 @@ app.MapPost("/api/postgres-clones", async ([FromBody] DockerPostgresCloneRequest
                 RestartPolicy = new RestartPolicy { Name = RestartPolicyKind.UnlessStopped },
                 PortBindings = new Dictionary<string, IList<PortBinding>>
                 {
-                    ["5432/tcp"] = new List<PortBinding> { new() { HostPort = hostPort.ToString() } }
+                    ["5432/tcp"] = new List<PortBinding> { new() { HostIP = postgresBindAddress, HostPort = hostPort.ToString() } }
                 },
                 Mounts = new List<Mount>
                 {
@@ -1496,7 +1505,7 @@ app.MapPost("/api/postgres-clones", async ([FromBody] DockerPostgresCloneRequest
             }
         }
 
-        return Results.Ok(new DockerPostgresCloneResponse(containerName, volumeName, hostPort, restoreLogs));
+        return Results.Ok(new DockerPostgresCloneResponse(containerName, volumeName, hostPort, restoreLogs, postgresBindAddress));
     }
     catch (Exception ex)
     {
@@ -2063,6 +2072,23 @@ static async Task<PostgresImportConnection> ResolvePostgresImportTargetAsync(
             ? request.Target with { Host = bridge.IPAddress, Port = 5432 } : request.Target;
     }
     catch (DockerContainerNotFoundException) { return request.Target; }
+}
+
+// Copying from a database managed on this same server: its port may listen only on loopback, so reach it by container.
+static async Task<PostgresImportConnection> ResolveManagedPostgresSourceAsync(
+    IDockerClient client, PostgresImportConnection source, string? networkMode, CancellationToken cancellationToken)
+{
+    if (!string.Equals(source.Host, "host.docker.internal", StringComparison.OrdinalIgnoreCase)) return source;
+    var containers = await client.Containers.ListContainersAsync(new ContainersListParameters
+    {
+        Filters = new Dictionary<string, IDictionary<string, bool>> { ["label"] = new Dictionary<string, bool> { ["pitr.managed=true"] = true } }
+    }, cancellationToken);
+    var match = containers.FirstOrDefault(c => c.Ports?.Any(p => p.PublicPort == source.Port && p.PrivatePort == 5432) == true);
+    if (match?.NetworkSettings?.Networks is not { } networks) return source;
+    if (!string.IsNullOrWhiteSpace(networkMode))
+        return networks.ContainsKey(networkMode) ? source with { Host = match.ID[..12], Port = 5432 } : source;
+    return networks.TryGetValue("bridge", out var bridge) && !string.IsNullOrWhiteSpace(bridge.IPAddress)
+        ? source with { Host = bridge.IPAddress, Port = 5432 } : source;
 }
 
 static bool IsValidPostgresImportConnection(PostgresImportConnection connection) =>
@@ -3406,7 +3432,7 @@ static class PostgresRuntimeTemplate { public const string Version = "2"; }
 public sealed record DockerPostgresStandbyDelayRequest(string? ApplyDelay);
 public sealed record DockerPostgresStandbyPromoteRequest(string? RecoveryTargetTime, bool CatchUp = false);
 public sealed record DockerPostgresStandbyStatusResponse(bool InRecovery, bool ReplayPaused, DateTime? LastReplayAt, string? ReplayLsn, string? ApplyDelay, int? LagSeconds);
-public sealed record DockerPostgresCloneResponse(string ContainerName, string VolumeName, int HostPort, string Logs);
+public sealed record DockerPostgresCloneResponse(string ContainerName, string VolumeName, int HostPort, string Logs, string? BindAddress = null);
 public sealed record ContainerExecRequest(string[] Command, string? User = null);
 public sealed record ContainerExecResponse(int ExitCode, string StdOut, string StdErr);
 public sealed record PostgresImportConnection(string Host, int Port, string Database, string Username, string Password);

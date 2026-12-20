@@ -1725,6 +1725,7 @@ public class BackgroundJobService : IBackgroundJobService
                 var provisionedContainer = (await dockerRunner.ListContainersAsync(false, cancellationToken))
                     .Single(container => string.Equals(container.Name.TrimStart('/'), cloneResult.ContainerName, StringComparison.Ordinal));
                 finalDatabase.SetContainerId(provisionedContainer.Id);
+                if (cloneResult.BindAddress is { } bindAddress) finalDatabase.SetPublishedEndpoint(bindAddress, cloneResult.HostPort);
 
                 var finalPostgresVersion = runtimeEnvironment["POSTGRES_VERSION"];
                 if (!string.IsNullOrWhiteSpace(finalPostgresVersion))
@@ -2169,6 +2170,7 @@ public class BackgroundJobService : IBackgroundJobService
         var cloneContainer = (await dockerRunner.ListContainersAsync(false, cancellationToken))
             .Single(container => string.Equals(container.Name.TrimStart('/'), cloneResult.ContainerName, StringComparison.Ordinal));
         clone.SetContainerId(cloneContainer.Id);
+        if (cloneResult.BindAddress is { } bindAddress) clone.SetPublishedEndpoint(bindAddress, cloneResult.HostPort);
         if (keepStandby)
         {
             clone.ConfigureAsDelayedStandby(applyDelaySeconds);

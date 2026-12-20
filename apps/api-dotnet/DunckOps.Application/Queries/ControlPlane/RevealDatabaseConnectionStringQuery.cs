@@ -134,8 +134,11 @@ public class RevealDatabaseConnectionStringQueryHandler : IRequestHandler<Reveal
             return NormalizeNativeEngineConnectionString(database, rawConnectionString);
         }
 
-        var externalHost = !string.IsNullOrWhiteSpace(database.Host) ? database.Host.Trim() : "localhost";
-        var externalPort = database.Port > 0 ? database.Port : 5432;
+        // A port published only on this server's loopback is not reachable through the public address.
+        var loopbackOnly = database.PublishedPort is > 0
+            && System.Net.IPAddress.TryParse(database.PublishedBindAddress, out var publishedBind) && System.Net.IPAddress.IsLoopback(publishedBind);
+        var externalHost = loopbackOnly ? "127.0.0.1" : !string.IsNullOrWhiteSpace(database.Host) ? database.Host.Trim() : "localhost";
+        var externalPort = loopbackOnly ? database.PublishedPort!.Value : database.Port > 0 ? database.Port : 5432;
         var defaultDbName = !string.IsNullOrWhiteSpace(database.DatabaseName) ? database.DatabaseName.Trim() : "postgres";
 
         if (Uri.TryCreate(rawConnectionString, UriKind.Absolute, out var uri) &&
@@ -152,6 +155,7 @@ public class RevealDatabaseConnectionStringQueryHandler : IRequestHandler<Reveal
 
             var uriHost = uri.Host;
             var useDatabaseEndpoint =
+                loopbackOnly ||
                 string.IsNullOrWhiteSpace(uriHost) ||
                 uriHost.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
                 uriHost.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ||
@@ -184,6 +188,7 @@ public class RevealDatabaseConnectionStringQueryHandler : IRequestHandler<Reveal
             var builderDatabase = TryGetConnectionValue(builder, "Database", "Initial Catalog");
 
             var useDatabaseEndpoint =
+                loopbackOnly ||
                 string.IsNullOrWhiteSpace(builderHost) ||
                 builderHost.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
                 builderHost.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) ||

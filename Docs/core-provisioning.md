@@ -82,7 +82,7 @@ checked by preflight, so a mislabeled/incompatible image cannot produce success.
 
 ## Connection and port configuration
 
-- `ENGINE_PROVISIONING_BIND_ADDRESS`: default 127.0.0.1; explicit operator IP required for remote publication.
+- `ENGINE_PROVISIONING_BIND_ADDRESS`: default 127.0.0.1 for every engine, PostgreSQL included; explicit operator IP required for remote publication. Applies to new databases; containers created before keep their published address. An application in another Docker network can join the database network instead of using a public port.
 - `ENGINE_PROVISIONING_API_SHARED_NETWORK`: bundled Compose default true is explicit deployment configuration: API/Worker share the local Agent's Docker daemon and `dunckops-platform_default` with targets. It is not autodetection or connectivity proof. Keep the loopback bind for bundled deployment; set the flag false for remote or separate-Agent deployments and configure a reachable published bind/external host. Verify connectivity when overriding networks.
 - `ENGINE_PROVISIONING_NETWORK`: optional operator Docker bridge name/ID. Fallback is BACKUP_RUNTIME_NETWORK, then the containerized agent's own single attached network. A host-process agent alone defaults to bridge. Multiple networks/custom hostname without an explicit trusted selection require operator configuration. Network existence and bridge driver are checked before target resources; callers cannot supply a network.
 - `DOCKER_AGENT_EXTERNAL_HOST`: must match the operator's accessible published address; setting it alone does not expose a loopback-bound port.

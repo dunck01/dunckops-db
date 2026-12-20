@@ -122,7 +122,8 @@ public sealed record DockerPostgresCloneResult(
     string ContainerName,
     string VolumeName,
     int HostPort,
-    string Logs
+    string Logs,
+    string? BindAddress = null
 );
 
 public sealed record PostgresImportConnection(
