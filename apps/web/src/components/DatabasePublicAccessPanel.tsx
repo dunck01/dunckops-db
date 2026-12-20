@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { Check, Copy, Globe, Lock } from 'lucide-react';
+import { Globe, Lock } from 'lucide-react';
 import { t } from '../lib/i18n';
-import { copyToClipboard } from '../lib/utils';
 import { getApiErrorMessage } from '../lib/apiError';
 import { useToast } from '../contexts/ToastContext';
-import { useRevealDatabaseConnectionString, useUpdateDatabasePublicAccess } from '../hooks/useDatabases';
+import { useUpdateDatabasePublicAccess } from '../hooks/useDatabases';
 import { Button } from './ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/Card';
 import { Input } from './ui/Input';
@@ -23,27 +22,19 @@ interface Props {
   canManage: boolean;
 }
 
-// Internet access for one managed database: the agent opens a port on the server and forwards it to the database, which
-// keeps listening only on the server itself. Shown with the address the panel is opened by (the server's address).
+// Internet access controls for one managed database: the agent opens a port on the server and forwards it to the
+// database, which keeps listening only on the server itself. The resulting address and URL are shown in the page's
+// connection card (the single place to copy from); this card only opens, adjusts and closes the access.
 export function DatabasePublicAccessPanel({ db, canManage }: Props) {
   const update = useUpdateDatabasePublicAccess();
-  const reveal = useRevealDatabaseConnectionString();
   const { success, error: toastError } = useToast();
   const { confirm, dialog } = useConfirmDialog();
   const enabled = !!db.publicAccessEnabled && !!db.publicPort;
   // The parent remounts this panel (key) when the saved port or list changes, so the fields start from the saved values.
   const [port, setPort] = useState(db.publicPort ? String(db.publicPort) : '');
   const [allowed, setAllowed] = useState((db.publicAllowedSources ?? '').split(',').filter(Boolean).join('\n'));
-  const [copied, setCopied] = useState<'address' | 'url' | null>(null);
-  const host = typeof window === 'undefined' ? '' : window.location.hostname;
-  const address = enabled ? `${host.includes(':') ? `[${host}]` : host}:${db.publicPort}` : '';
 
   if (db.engine === 'cassandra') return null;
-
-  const markCopied = (what: 'address' | 'url') => {
-    setCopied(what);
-    setTimeout(() => setCopied(null), 2000);
-  };
 
   const apply = async (turnOn: boolean) => {
     if (turnOn && !enabled) {
@@ -71,20 +62,6 @@ export function DatabasePublicAccessPanel({ db, canManage }: Props) {
     );
   };
 
-  const copyUrl = () => reveal.mutate({ databaseId: db.id, publicHost: host }, {
-    onSuccess: async (res) => {
-      if (!res.usable || !res.connectionString) {
-        toastError(t('URL indisponível'), res.reason || t('Não foi possível montar a URL pela internet.'));
-        return;
-      }
-      if (await copyToClipboard(res.connectionString)) {
-        markCopied('url');
-        success(t('URL de conexão pela internet copiada.'));
-      }
-    },
-    onError: (err) => toastError(t('URL indisponível'), getApiErrorMessage(err, t('Não foi possível montar a URL pela internet.'))),
-  });
-
   return (
     <Card className={enabled ? 'border-amber-500/40 bg-amber-500/5' : undefined}>
       {dialog}
@@ -97,24 +74,9 @@ export function DatabasePublicAccessPanel({ db, canManage }: Props) {
       <CardContent className="space-y-3">
         <p className="text-sm text-slate-400">
           {enabled
-            ? t('Este banco aceita conexões de fora do servidor por este endereço. Use-o nas suas aplicações e ferramentas.')
+            ? t('Aberto na porta {{v0}}. O endereço e a URL para suas aplicações estão em "Conexão do Banco de Dados".', { v0: db.publicPort })
             : t('Hoje o banco só aceita conexões de dentro do servidor. Abra o acesso para receber um endereço (IP e porta) para usar em aplicações fora daqui.')}
         </p>
-        {enabled && (
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center rounded-lg border border-white/10 bg-slate-950/70 px-3 py-2">
-            <code className="min-w-0 flex-1 break-all text-sm text-slate-100" data-testid="public-access-address">{address}</code>
-            <Button type="button" variant="secondary" size="sm" onClick={async () => { if (await copyToClipboard(address)) markCopied('address'); }}>
-              {copied === 'address' ? <Check className="mr-1.5 h-3.5 w-3.5 text-primary-400" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
-              {t('Copiar endereço')}
-            </Button>
-            {canManage && (
-              <Button type="button" variant="secondary" size="sm" onClick={copyUrl} isLoading={reveal.isPending}>
-                {copied === 'url' ? <Check className="mr-1.5 h-3.5 w-3.5 text-primary-400" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
-                {t('Copiar URL')}
-              </Button>
-            )}
-          </div>
-        )}
         {canManage && (
           <div className="grid gap-3 md:grid-cols-[180px_1fr]">
             <Input

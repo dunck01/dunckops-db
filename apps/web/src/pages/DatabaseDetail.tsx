@@ -181,7 +181,7 @@ export function DatabaseDetail() {
   const updateComputeProfile = useUpdateDatabaseComputeProfile();
   const revealConnectionString = useRevealDatabaseConnectionString();
   const [connectionCopyLimitation, setConnectionCopyLimitation] = useState<string | null>(null);
-  const [connectionCopied, setConnectionCopied] = useState(false);
+  const [connectionCopied, setConnectionCopied] = useState<"main" | "internal" | null>(null);
 
   // Estados locais para a política de backup e PITR
   const [isEditingPolicy, setIsEditingPolicy] = useState(false);
@@ -284,7 +284,16 @@ export function DatabaseDetail() {
     : t("runtime local de backup");
   const canViewConnectionString = hasFullAccess;
   // A database the user registered as external keeps the host it was registered with (no page-host rewrite for short names).
-  const endpoint = db ? (logicalOnly ? { host: db.host || "-", port: db.port, serverOnly: false } : getDatabaseEndpoint(db)) : null;
+  const internalEndpoint = db ? (logicalOnly ? { host: db.host || "-", port: db.port, serverOnly: false } : getDatabaseEndpoint(db)) : null;
+  // Internet access (agent proxy) is offered on managed Docker databases; when it is open, the address that works from
+  // outside the server is the main one everywhere on this page, and the server-only address becomes secondary.
+  const offersPublicAccess = !!db && (db.provider === "docker" || db.provider === "dockerclone") && !logicalOnly && !clusterHostId
+    && db.engine !== "cassandra";
+  const pageHost = typeof window === "undefined" ? "" : window.location.hostname;
+  const publicEndpoint = offersPublicAccess && db?.publicAccessEnabled && db.publicPort && pageHost
+    ? { host: pageHost.includes(":") ? `[${pageHost}]` : pageHost, port: db.publicPort, serverOnly: false }
+    : null;
+  const endpoint = publicEndpoint ?? internalEndpoint;
   const maskedConnectionPreview = canViewConnectionString && db
     // Same native format the "Copiar URL" button copies (URI for PostgreSQL, MySQL/MariaDB and MongoDB).
     ? (db.engine === "mysql" || db.engine === "mariadb"
@@ -316,10 +325,11 @@ export function DatabaseDetail() {
       ? "Standard"
       : t("Leve");
 
-  const handleCopyAuthorizedConnectionUrl = () => {
+  const handleCopyAuthorizedConnectionUrl = (variant: "main" | "internal" = "main") => {
     if (!id) return;
     setConnectionCopyLimitation(null);
-    revealConnectionString.mutate(id, {
+    const viaInternet = variant === "main" && !!publicEndpoint;
+    revealConnectionString.mutate(viaInternet ? { databaseId: id, publicHost: pageHost } : id, {
       onSuccess: async (res) => {
         if (!res.usable || !res.connectionString) {
           const reason =
@@ -330,7 +340,7 @@ export function DatabaseDetail() {
           return;
         }
         const endpoint = db ? getDatabaseEndpoint(db) : null;
-        const normalizedUrl = endpoint?.serverOnly
+        const normalizedUrl = viaInternet || endpoint?.serverOnly
           ? res.connectionString
           : normalizeLocalConnectionHost(res.connectionString);
         const copiedOk = await copyTextToClipboard(normalizedUrl);
@@ -341,9 +351,11 @@ export function DatabaseDetail() {
           );
           return;
         }
-        setConnectionCopied(true);
-        setTimeout(() => setConnectionCopied(false), 2000);
-        success(t("URL de conexão copiada com segurança para a área de transferência."));
+        setConnectionCopied(variant);
+        setTimeout(() => setConnectionCopied(null), 2000);
+        success(viaInternet
+          ? t("URL de conexão pela internet copiada.")
+          : t("URL de conexão copiada com segurança para a área de transferência."));
       },
       onError: (err: unknown) => {
         const message = getApiErrorMessage(
@@ -1040,7 +1052,7 @@ export function DatabaseDetail() {
           <div className="grid gap-4 md:grid-cols-5 font-sans">
             <InfoCard
               icon={Database}
-              label={endpoint?.serverOnly ? t("Host (somente na VPS)") : "Host"}
+              label={publicEndpoint ? t("Host (internet)") : endpoint?.serverOnly ? t("Host (somente na VPS)") : "Host"}
               value={endpoint ? `${endpoint.host}:${endpoint.port}` : "-"}
               copyValue={endpoint ? `${endpoint.host}:${endpoint.port}` : undefined}
             />
@@ -1130,11 +1142,11 @@ export function DatabaseDetail() {
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={handleCopyAuthorizedConnectionUrl}
+                    onClick={() => handleCopyAuthorizedConnectionUrl("main")}
                     isLoading={revealConnectionString.isPending}
                     data-testid="copy-connection-url-btn"
                   >
-                    {connectionCopied ? (
+                    {connectionCopied === "main" ? (
                       <>
                         <Check className="mr-1.5 h-3.5 w-3.5 text-primary-400" />
                         {t("URL Copiada")}
@@ -1147,6 +1159,27 @@ export function DatabaseDetail() {
                     )}
                   </Button>
                 </div>
+                {publicEndpoint && internalEndpoint && (
+                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+                    <span>
+                      {t("Endereço interno (só dentro do servidor ou por túnel SSH):")}{" "}
+                      <code className="text-slate-400">{`${internalEndpoint.host}:${internalEndpoint.port}`}</code>
+                    </span>
+                    <button
+                      type="button"
+                      className="text-primary-400 hover:text-primary-300 disabled:opacity-50"
+                      onClick={() => handleCopyAuthorizedConnectionUrl("internal")}
+                      disabled={revealConnectionString.isPending}
+                    >
+                      {connectionCopied === "internal" ? t("URL Copiada") : t("Copiar URL interna")}
+                    </button>
+                  </p>
+                )}
+                {!publicEndpoint && offersPublicAccess && internalEndpoint?.serverOnly && (
+                  <p className="text-xs text-amber-300">
+                    {t("Este endereço só funciona dentro do servidor. Para usar em aplicações fora dele, abra o acesso pela internet logo abaixo.")}
+                  </p>
+                )}
                 {connectionCopyLimitation && (
                   <p className="text-xs text-amber-300">
                     {connectionCopyLimitation}
@@ -1155,8 +1188,7 @@ export function DatabaseDetail() {
               </CardContent>
             </Card>
           )}
-          {db && (db.provider === "docker" || db.provider === "dockerclone") && !logicalOnly && !clusterHostId
-            && (hasFullAccess || db.publicAccessEnabled) && (
+          {db && offersPublicAccess && (hasFullAccess || db.publicAccessEnabled) && (
             <DatabasePublicAccessPanel key={`${db.publicPort ?? ""}|${db.publicAllowedSources ?? ""}`} db={db} canManage={hasFullAccess} />
           )}
           <div className="flex flex-wrap gap-3">
