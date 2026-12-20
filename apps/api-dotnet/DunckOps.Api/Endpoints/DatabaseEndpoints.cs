@@ -213,13 +213,13 @@ public class DatabaseEndpoints : IEndpoint
             return Results.Ok(result);
         });
 
-        group.MapPost("/databases/{id:guid}/connection-string", async (Guid id, IMediator mediator, HttpContext context, CancellationToken cancellationToken) =>
+        group.MapPost("/databases/{id:guid}/connection-string", async (Guid id, string? publicHost, IMediator mediator, HttpContext context, CancellationToken cancellationToken) =>
         {
             context.Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
             var companyId = EndpointClaims.GetCompanyId(context);
             var userId = EndpointClaims.GetUserId(context);
 
-            var result = await mediator.Send(new RevealDatabaseConnectionStringQuery(companyId, userId, id), cancellationToken);
+            var result = await mediator.Send(new RevealDatabaseConnectionStringQuery(companyId, userId, id, publicHost), cancellationToken);
             if (result == null)
             {
                 throw new NotFoundException(
@@ -399,6 +399,13 @@ public class DatabaseEndpoints : IEndpoint
             var result = await mediator.Send(command);
 
             return Results.Ok(result);
+        });
+
+        group.MapPut("/databases/{id:guid}/public-access", async (Guid id, UpdateDatabasePublicAccessRequest request, IMediator mediator, HttpContext context) =>
+        {
+            var command = new UpdateDatabasePublicAccessCommand(EndpointClaims.GetCompanyId(context), EndpointClaims.GetUserId(context), id,
+                request.Enabled, request.PublicPort, request.AllowedSources);
+            return Results.Ok(await mediator.Send(command));
         });
 
         group.MapPut("/databases/{id:guid}/compute-profile", async (Guid id, UpdateDatabaseComputeProfileRequest request, IMediator mediator, HttpContext context) =>
@@ -596,6 +603,7 @@ public record CreateManagedDatabaseRequest(string Name, string NewUser, string N
 public record UpdateDatabaseStorageRequest(Guid? StorageConfigId);
 public record UpdateDatabaseEncryptionRequest(bool EnableEncryption);
 public record UpdateDatabaseComputeProfileRequest(string ComputeProfile);
+public record UpdateDatabasePublicAccessRequest(bool Enabled, int? PublicPort, string? AllowedSources);
 public record ImportDatabaseFromBucketRequest(
     Guid StorageConfigId,
     string BucketName,

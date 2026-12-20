@@ -17,6 +17,11 @@ public class DatabaseInstance : Entity
     // Host-side endpoint the agent published for a managed container (bind address + port); null when unknown.
     public string? PublishedBindAddress { get; private set; }
     public int? PublishedPort { get; private set; }
+    // Internet access through the agent's proxy (the database itself keeps its published address): port on every
+    // interface of the server and optional source allowlist (IPs/CIDRs, comma-separated; null = any source).
+    public bool PublicAccessEnabled { get; private set; }
+    public int? PublicPort { get; private set; }
+    public string? PublicAllowedSources { get; private set; }
     // Native engines (MySQL, MariaDB, MongoDB, Cassandra): how often a new snapshot is verified. Null means daily.
     public string? NativeVerificationSchedule { get; private set; }
     public string? NativeVerificationCron { get; private set; }
@@ -221,6 +226,14 @@ public class DatabaseInstance : Entity
         if (port is < 1 or > 65535 || !System.Net.IPAddress.TryParse(bindAddress, out _)) return;
         PublishedBindAddress = bindAddress;
         PublishedPort = port;
+        MarkAsUpdated();
+    }
+
+    public void SetPublicAccess(bool enabled, int? port, string? allowedSources)
+    {
+        PublicAccessEnabled = enabled && port is > 0 and <= 65535;
+        PublicPort = PublicAccessEnabled ? port : null;
+        PublicAllowedSources = PublicAccessEnabled && !string.IsNullOrWhiteSpace(allowedSources) ? allowedSources : null;
         MarkAsUpdated();
     }
 

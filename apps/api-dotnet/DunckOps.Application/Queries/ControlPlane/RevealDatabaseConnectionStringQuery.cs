@@ -1,5 +1,6 @@
 using System;
 using System.Data.Common;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,7 +17,10 @@ namespace DunckOps.Application.Queries.ControlPlane;
 public record RevealDatabaseConnectionStringQuery(
     Guid CompanyId,
     Guid UserId,
-    Guid DatabaseId) : IRequest<RevealDatabaseConnectionStringDto?>;
+    Guid DatabaseId,
+    // Address of this server as the user reaches it (the panel's host): asks for the internet URL of a database with
+    // internet access on. Null = the regular URL.
+    string? PublicHost = null) : IRequest<RevealDatabaseConnectionStringDto?>;
 
 public record RevealDatabaseConnectionStringDto(
     bool Usable,
@@ -97,6 +101,14 @@ public class RevealDatabaseConnectionStringQueryHandler : IRequestHandler<Reveal
         }
 
         var normalized = NormalizeExternalConnectionString(database, decrypted);
+        if (!string.IsNullOrWhiteSpace(request.PublicHost) && !string.IsNullOrWhiteSpace(normalized))
+        {
+            var host = request.PublicHost.Trim().Trim('[', ']');
+            if (!database.PublicAccessEnabled || database.PublicPort is not > 0 || Uri.CheckHostName(host) == UriHostNameType.Unknown)
+                return new RevealDatabaseConnectionStringDto(false, null, LocalizedText.Select(
+                    "O acesso pela internet não está ligado para este banco.", "Internet access is not on for this database."));
+            normalized = ToPublicEndpoint(database, normalized, host.Contains(':') ? $"[{host}]" : host, database.PublicPort.Value);
+        }
         if (string.IsNullOrWhiteSpace(normalized))
         {
             return new RevealDatabaseConnectionStringDto(
@@ -119,7 +131,8 @@ public class RevealDatabaseConnectionStringQueryHandler : IRequestHandler<Reveal
             {
                 databaseId = database.Id,
                 databaseName = database.Name,
-                engine = database.Engine.ToString().ToLowerInvariant()
+                engine = database.Engine.ToString().ToLowerInvariant(),
+                variant = string.IsNullOrWhiteSpace(request.PublicHost) ? "server" : "internet"
             })
         });
         await _context.SaveChangesAsync(cancellationToken);
@@ -207,6 +220,33 @@ public class RevealDatabaseConnectionStringQueryHandler : IRequestHandler<Reveal
         {
             return null;
         }
+    }
+
+    // Same credentials and database, at the internet proxy's address. A MongoDB replica set announces its members by
+    // their internal Docker names, so an internet client connects directly to the node instead of discovering the set.
+    private static string? ToPublicEndpoint(DatabaseInstance database, string connectionString, string host, int port)
+    {
+        if (Uri.TryCreate(connectionString, UriKind.Absolute, out var uri) && uri.Scheme is "postgresql" or "postgres" or "mysql" or "mariadb" or "mongodb")
+        {
+            var builder = new UriBuilder(uri) { Host = host, Port = port };
+            if (database.Engine == DatabaseEngine.Mongodb)
+            {
+                var query = (builder.Query.TrimStart('?')).Split('&', StringSplitOptions.RemoveEmptyEntries)
+                    .Where(p => !p.StartsWith("replicaSet=", StringComparison.OrdinalIgnoreCase) && !p.StartsWith("directConnection=", StringComparison.OrdinalIgnoreCase))
+                    .Append("directConnection=true");
+                builder.Query = string.Join('&', query);
+            }
+            return builder.Uri.GetComponents(UriComponents.AbsoluteUri, UriFormat.UriEscaped);
+        }
+        // Key=value form: swap only the host and port values, keeping the engine's own keys and order.
+        var hostPattern = new System.Text.RegularExpressions.Regex(@"(^|;)(\s*(?:Host|Server|Data Source)\s*=)[^;]*", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (!hostPattern.IsMatch(connectionString)) return null;
+        var result = hostPattern.Replace(connectionString, m => $"{m.Groups[1].Value}{m.Groups[2].Value}{host}");
+        var portText = port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var portPattern = new System.Text.RegularExpressions.Regex(@"(^|;)(\s*Port\s*=)[^;]*", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return portPattern.IsMatch(result)
+            ? portPattern.Replace(result, m => $"{m.Groups[1].Value}{m.Groups[2].Value}{portText}")
+            : $"{result.TrimEnd(';')};Port={portText};";
     }
 
     private static string? TryGetConnectionValue(DbConnectionStringBuilder builder, params string[] keys)

@@ -930,6 +930,21 @@ namespace DunckOps.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("provider");
 
+                    b.Property<bool>("PublicAccessEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("public_access_enabled");
+
+                    b.Property<string>("PublicAllowedSources")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("public_allowed_sources");
+
+                    b.Property<int?>("PublicPort")
+                        .HasColumnType("integer")
+                        .HasColumnName("public_port");
+
                     b.Property<string>("PublishedBindAddress")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")

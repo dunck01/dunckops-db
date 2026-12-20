@@ -114,6 +114,9 @@ public class GetDatabaseByIdQueryHandler : IRequestHandler<GetDatabaseByIdQuery,
             ProtectionNextAttemptAtUtc = protection?.NextAttemptAtUtc,
             PublishedBindAddress = database.PublishedBindAddress,
             PublishedPort = database.PublishedPort,
+            PublicAccessEnabled = database.PublicAccessEnabled,
+            PublicPort = database.PublicPort,
+            PublicAllowedSources = database.PublicAllowedSources,
             ClusterDatabaseId = clusterHost?.Id,
             ClusterDatabaseName = clusterHost?.Name
         };

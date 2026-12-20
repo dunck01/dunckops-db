@@ -11,6 +11,10 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
+// Proxy mode: the same image runs the internet proxy of one database (EngineProvisioning.PublicAccess.cs).
+if (args is ["tcp-proxy", ..])
+    return await TcpProxy.RunAsync();
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Explicit file mode avoids exposing a per-agent key in Docker environment metadata.
@@ -178,6 +182,7 @@ app.MapPost("/api/logical-backups/restore-into", ([FromBody] LogicalBackups.Rest
     backups.RestoreIntoAsync(request, ct));
 
 EngineProvisioning.MapCleanup(app);
+EngineProvisioning.MapPublicAccess(app);
 EngineProvisioning.MapRemotePostgres(app);
 app.MapPost("/api/engine-instances/create", async ([FromBody] CreateEngineInstanceRequest request, IDockerClient client, CancellationToken cancellationToken) =>
 {
@@ -1920,6 +1925,9 @@ app.MapDelete("/api/containers/{containerName}", async (string containerName, [F
             }
         }
 
+        // The database's internet proxy (if any) goes first: it would keep the network and a public port for nothing.
+        var removedTarget = await client.Containers.InspectContainerAsync(realName);
+        await EngineProvisioning.RemoveProxiesAsync(client, removedTarget.ID, CancellationToken.None);
         // RemoveVolumes drops only anonymous volumes (image VOLUME entries); named data volumes are handled below.
         await client.Containers.RemoveContainerAsync(realName, new ContainerRemoveParameters { Force = true, RemoveVolumes = true });
 
@@ -2022,7 +2030,14 @@ app.MapDelete("/api/volumes/{volumeName}", async (string volumeName, IDockerClie
     }
 });
 
+// Proxies from a previous agent image move to this one; orphaned proxies are removed.
+app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+{
+    try { await EngineProvisioning.RefreshProxiesAsync(app.Services.GetRequiredService<IDockerClient>(), app.Configuration, app.Lifetime.ApplicationStopping); }
+    catch (Exception ex) when (ex is not OperationCanceledException) { Console.WriteLine($"[public-access] refresh skipped: {ex.Message}"); }
+}));
 app.Run();
+return 0;
 
 static string SanitizeDockerName(string value)
 {

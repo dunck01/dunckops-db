@@ -107,6 +107,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useConfirmDialog } from "../components/ui/ConfirmDialog";
+import { DatabasePublicAccessPanel } from "../components/DatabasePublicAccessPanel";
 import type { PitrTimelineData } from "../hooks/useOperational";
 import { useToast } from "../contexts/ToastContext";
 import { getApiErrorMessage } from "../lib/apiError";
@@ -1153,6 +1154,10 @@ export function DatabaseDetail() {
                 )}
               </CardContent>
             </Card>
+          )}
+          {db && (db.provider === "docker" || db.provider === "dockerclone") && !logicalOnly && !clusterHostId
+            && (hasFullAccess || db.publicAccessEnabled) && (
+            <DatabasePublicAccessPanel key={`${db.publicPort ?? ""}|${db.publicAllowedSources ?? ""}`} db={db} canManage={hasFullAccess} />
           )}
           <div className="flex flex-wrap gap-3">
             {canTestConnection && <Button

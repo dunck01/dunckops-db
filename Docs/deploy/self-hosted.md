@@ -65,6 +65,18 @@ sudo docker exec -it dunckops-api dunckops reset-password voce@email.com
 - Emissao e uso ficam no log de auditoria (`auth.password_reset.issued` / `auth.password_reset.completed`).
 - So quem tem root no servidor consegue rodar o comando, e quem tem root ja controla banco, `.env` e backups: nada novo fica exposto na web.
 
+## Acesso Aos Bancos Pela Internet
+
+Bancos criados pelo DunckOps escutam so no proprio servidor (`127.0.0.1`). Para usar um banco em aplicacoes fora do
+servidor, abra **Acesso pela internet** na pagina do banco: o painel mostra `IP:porta` e copia a URL de conexao.
+
+- Um pequeno repassador (a imagem do agente em modo `tcp-proxy`, ~10 MB de RAM) publica a porta e repassa para o banco
+  pela rede Docker. O banco nao e recriado nem reiniciado; fechar o acesso remove o repassador.
+- Porta automatica (24000-31999) ou escolhida (1024-65535). **IPs permitidos** aceita IPs e faixas CIDR; vazio = qualquer IP.
+- PostgreSQL, MySQL, MariaDB e MongoDB (a URL do MongoDB usa `directConnection=true`). Apache Cassandra ainda nao: use um
+  tunel SSH (`ssh -N -L <porta>:127.0.0.1:<porta> usuario@servidor`).
+- Portas publicadas pelo Docker passam por cima do `ufw`. Se o provedor da VPS tiver firewall no painel dele, libere a porta la.
+
 ## Atualizacao E Recuperacao
 
 Instaladores nao geram token de setup; se o `.env` tiver um (inclusive o alias `Setup__Token`), ele e mantido, com prioridade sobre variaveis do processo. `scripts/update.sh` preserva `.env` e volumes; nao gera novos IDs. Faca backup privado de `.env` junto dos dados e restaure ambos na mesma instalacao. Nao apague `.env` entre bundles.

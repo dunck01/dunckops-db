@@ -19,6 +19,7 @@ public record PostgresRuntimeVersionDto(int Major, bool IsLatest, bool IsAvailab
 public record SystemUpdateOperationDto(string OperationId, string TargetVersion, string State, string Code);
 
 public sealed record DockerPublishedEndpoint(string BindAddress, int Port);
+public sealed record DockerPublicAccessState(bool Enabled, int? PublicPort, string? Allow, bool Running);
 
 public interface IDockerAgentRunner
 {
@@ -48,6 +49,9 @@ public interface IDockerAgentRunner
     Task CleanupEngineContainerAsync(DockerEngineContainerResult result, Guid companyId, CancellationToken cancellationToken)
         => Task.FromException(new NotSupportedException("Owned provisioning cleanup unavailable."));
     Task<DockerPublishedEndpoint?> GetContainerPublishedEndpointAsync(string containerName, int internalPort, CancellationToken cancellationToken);
+    // Internet access through the agent's proxy container; the database container is not touched.
+    Task<DockerPublicAccessState> SetPublicAccessAsync(string containerName, bool enabled, int internalPort, int? publicPort, string? allow,
+        CancellationToken cancellationToken) => throw new NotSupportedException();
 }
 
 public sealed record DockerEngineContainerRequest(

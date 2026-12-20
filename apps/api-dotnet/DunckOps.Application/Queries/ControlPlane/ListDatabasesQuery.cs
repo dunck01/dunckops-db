@@ -107,7 +107,7 @@ public class ListDatabasesQueryHandler : IRequestHandler<ListDatabasesQuery, Pag
                 ApplyDelaySeconds: d.ApplyDelaySeconds,
                 ReplayPaused: d.ReplayPaused,
                 ReplayPausedAt: d.ReplayPausedAt
-            ) { PublishedBindAddress = d.PublishedBindAddress, PublishedPort = d.PublishedPort });
+            ) { PublishedBindAddress = d.PublishedBindAddress, PublishedPort = d.PublishedPort, PublicAccessEnabled = d.PublicAccessEnabled, PublicPort = d.PublicPort });
         }
 
         return new PagedResult<DatabaseInstanceDto>(items, totalCount, request.PageNumber, request.PageSize);

@@ -99,6 +99,12 @@ public class DeleteDatabaseCommandHandler : IRequestHandler<DeleteDatabaseComman
         await StopLiveCollectorsAsync(request, selectedIds, cancellationToken);
         var sourceIds = await _engineCatalog.PrepareSourceDeletionAsync(request.CompanyId, request.UserId, selectedIds,
             request.RemoveFromDocker || request.DeleteStorageContent, cancellationToken);
+        // A database leaving DunckOps also closes its internet access (the container may stay; the open port must not).
+        foreach (var selected in selectedDatabases.Where(d => d.PublicAccessEnabled && d.Provider is DatabaseProvider.Docker or DatabaseProvider.DockerClone))
+        {
+            try { await _dockerRunner.SetPublicAccessAsync(selected.ResolveContainerName(), false, 1, null, null, cancellationToken); }
+            catch (DunckOps.Domain.Exceptions.BusinessException ex) when (ex.Code == "public_access.container_not_found") { }
+        }
         if (request.RemoveFromDocker)
         {
             foreach (var selected in selectedDatabases.Where(d => d.Provider != DatabaseProvider.RemoteAgent))

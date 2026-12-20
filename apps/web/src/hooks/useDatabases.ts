@@ -128,9 +128,13 @@ export interface RevealDatabaseConnectionStringResponse {
 
 export function useRevealDatabaseConnectionString() {
   return useMutation({
-    mutationFn: async (databaseId: string) => {
+    // publicHost asks for the internet URL (database with internet access on), at the address the panel is opened by.
+    mutationFn: async (target: string | { databaseId: string; publicHost?: string }) => {
+      const { databaseId, publicHost } = typeof target === "string" ? { databaseId: target, publicHost: undefined } : target;
       const { data } = await api.post<RevealDatabaseConnectionStringResponse>(
         `/databases/${databaseId}/connection-string`,
+        undefined,
+        publicHost ? { params: { publicHost } } : undefined,
       );
       return data;
     },
@@ -612,6 +616,27 @@ export function useUpdateDatabaseComputeProfile() {
       const res = await api.put(`/databases/${databaseId}/compute-profile`, {
         computeProfile,
       });
+      return res.data;
+    },
+    onSuccess: (_, vars) => {
+      qc.invalidateQueries({ queryKey: ["database", vars.databaseId] });
+      qc.invalidateQueries({ queryKey: ["databases"] });
+    },
+  });
+}
+
+export interface DatabasePublicAccess {
+  enabled: boolean;
+  publicPort: number | null;
+  allowedSources: string | null;
+  running: boolean;
+}
+
+export function useUpdateDatabasePublicAccess() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ databaseId, ...body }: { databaseId: string; enabled: boolean; publicPort?: number | null; allowedSources?: string | null }) => {
+      const res = await api.put<DatabasePublicAccess>(`/databases/${databaseId}/public-access`, body);
       return res.data;
     },
     onSuccess: (_, vars) => {

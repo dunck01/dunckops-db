@@ -24,6 +24,9 @@ public class DatabaseInstanceConfiguration : IEntityTypeConfiguration<DatabaseIn
         builder.Property(x => x.Port).HasColumnName("port");
         builder.Property(x => x.PublishedBindAddress).HasColumnName("published_bind_address").HasMaxLength(64);
         builder.Property(x => x.PublishedPort).HasColumnName("published_port");
+        builder.Property(x => x.PublicAccessEnabled).HasColumnName("public_access_enabled").HasDefaultValue(false);
+        builder.Property(x => x.PublicPort).HasColumnName("public_port");
+        builder.Property(x => x.PublicAllowedSources).HasColumnName("public_allowed_sources").HasMaxLength(1024);
         builder.Property(x => x.NativeVerificationCron).HasColumnName("native_verification_cron").HasMaxLength(120);
         builder.Property(x => x.NativeScheduleChangedAtUtc).HasColumnName("native_schedule_changed_at_utc");
         builder.Property(x => x.NativeVerificationSchedule).HasColumnName("native_verification_schedule").HasMaxLength(16);

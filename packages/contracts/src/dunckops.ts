@@ -69,6 +69,10 @@ export interface DatabaseInstance {
   // Host-side published endpoint of a managed container; loopback means reachable only on the server.
   publishedBindAddress?: string | null;
   publishedPort?: number | null;
+  // Internet access through the agent's proxy: port on the server's public address; allowed sources (null = any).
+  publicAccessEnabled?: boolean;
+  publicPort?: number | null;
+  publicAllowedSources?: string | null;
   databaseName: string;
   status: string;
   provider: string;
