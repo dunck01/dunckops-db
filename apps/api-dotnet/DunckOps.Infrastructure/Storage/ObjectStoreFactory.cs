@@ -46,7 +46,11 @@ public static class ObjectStoreFactory
         var config = new AmazonS3Config
         {
             ForcePathStyle = true,
-            AuthenticationRegion = string.IsNullOrWhiteSpace(region) ? "us-east-1" : region
+            AuthenticationRegion = string.IsNullOrWhiteSpace(region) ? "us-east-1" : region,
+            // S3-compatible stores (Cloudflare R2, MinIO, others) reject the SDK's default streaming checksum trailer
+            // ("STREAMING-AWS4-HMAC-SHA256-PAYLOAD-TRAILER not implemented"); send checksums only when an operation requires them.
+            RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
+            ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED
         };
         if (!string.IsNullOrWhiteSpace(endpoint))
         {

@@ -14,13 +14,22 @@ public sealed class S3ObjectStore(IAmazonS3 client, string bucket) : IObjectStor
     public IAmazonS3 Client => client;
     public string Bucket => bucket;
 
+    // Cloudflare R2 rejects aws-chunked uploads ("STREAMING-AWS4-HMAC-SHA256-PAYLOAD not implemented"). Over HTTPS (R2,
+    // AWS) send plain unsigned bodies, protected by TLS, as ReplicationService does. Plain-HTTP endpoints (a local MinIO)
+    // keep signed chunked uploads: an unchunked signed body would need a second pass over streams that cannot rewind.
+    private bool UnsignedPayload => client.Config.ServiceURL is not { Length: > 0 } url || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+
     public async Task<string?> PutAsync(string key, Stream content, long length, string contentType, bool ifNoneMatch, CancellationToken ct)
     {
         try
         {
             if (length <= SinglePutLimit || !content.CanSeek)
             {
-                var put = new PutObjectRequest { BucketName = bucket, Key = key, InputStream = content, AutoCloseStream = false, ContentType = contentType };
+                var put = new PutObjectRequest
+                {
+                    BucketName = bucket, Key = key, InputStream = content, AutoCloseStream = false, ContentType = contentType,
+                    UseChunkEncoding = !UnsignedPayload, DisablePayloadSigning = UnsignedPayload
+                };
                 if (ifNoneMatch) put.IfNoneMatch = "*";
                 return (await client.PutObjectAsync(put, ct)).VersionId;
             }
@@ -36,7 +45,8 @@ public sealed class S3ObjectStore(IAmazonS3 client, string bucket) : IObjectStor
                     using var body = new BoundedStream(content, position, count);
                     var part = await client.UploadPartAsync(new UploadPartRequest
                     {
-                        BucketName = bucket, Key = key, UploadId = upload.UploadId, PartNumber = parts.Count + 1, PartSize = count, InputStream = body
+                        BucketName = bucket, Key = key, UploadId = upload.UploadId, PartNumber = parts.Count + 1, PartSize = count, InputStream = body,
+                        UseChunkEncoding = !UnsignedPayload, DisablePayloadSigning = UnsignedPayload
                     }, ct);
                     content.Position = position + count;
                     parts.Add(new PartETag(parts.Count + 1, part.ETag));
