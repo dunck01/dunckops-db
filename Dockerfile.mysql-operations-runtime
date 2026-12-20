@@ -1,7 +1,7 @@
 FROM docker.io/percona/percona-xtrabackup:8.4.0-8.1@sha256:705f034942d730caefc1ba90727159522f34c5ff38a483c296f8247ba0360a1c
 USER root
 RUN microdnf install -y python3 && microdnf clean all \
-    && xtrabackup --version 2>&1 | grep -F '8.4.0-7'
+    && xtrabackup --version 2>&1 | grep -F '8.4.0-8'
 COPY infra/docker/physical-snapshots/entrypoint.py /opt/mysql-operations/physical_snapshot.py
 COPY infra/docker/mysql-operations/entrypoint.py /opt/mysql-operations/entrypoint.py
 COPY infra/docker/mysql-operations/logs.py /opt/mysql-operations/logs.py

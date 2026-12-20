@@ -66,7 +66,7 @@ sem opcoes/subpaths. Bind de host, volumes extras/config mounts, tmpfs, paths ex
 
 ## Engines e limites
 
-MySQL Community 8.4.x com XtraBackup 8.4.0-7; MariaDB oficial **11.4.13** com
+MySQL Community 8.4.x com XtraBackup 8.4.0-8; MariaDB oficial **11.4.13** com
 mariadb-backup 11.4.13. Exige binlog ativo, paths locais no datadir e TLS.
 Outras versoes/forks, Galera, tablespaces/logs externos, symlinks de dados,
 criptografia nativa de tablespaces/redo/undo e engines de armazenamento nao reconhecidas

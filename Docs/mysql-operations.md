@@ -31,7 +31,7 @@ de PITR. Sem integracao PostgreSQL, entidades de backup ou migrations.
   obrigatorio quando ainda atrasado; detach e writable apenas no alvo solicitado.
 - Artefatos SHA-256, conjunto exato de arquivos, ausencia de symlinks, checkpoint
   preparado, coordenadas binlog, evidencias antes/depois e proveniencia conferidos.
-- MySQL Community **8.4.11**, XtraBackup **8.4.0-7**; MariaDB **11.4.13**,
+- MySQL Community **8.4.11**, XtraBackup **8.4.0-8**; MariaDB **11.4.13**,
   mariadb-backup **11.4.13**. Outras versoes rejeitadas. Sufixo MariaDB `-log`
   nao muda versao; binlog e deliberadamente desativado no alvo.
 - Restore usa `--copy-back` nativo, nunca uma copia editada da origem em execucao.
