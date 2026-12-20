@@ -25,8 +25,8 @@ O DunckOps e open source (Apache-2.0): nao ha licenca, plano, cota comercial nem
 ```text
 ASPNETCORE_ENVIRONMENT=Production
 ASPNETCORE_URLS=http://+:8080
-API_PORT=9100
-WEB_PORT=9000
+API_PORT=8586
+WEB_PORT=8585
 CORS_ORIGINS=https://app.example.com
 ```
 
@@ -34,7 +34,7 @@ O painel self-hosted pode rodar em rede privada. Quando exposto, use HTTPS e COR
 
 ## Instalacao
 
-O instalador publico fica em `https://get.dunckops.com/install.sh` e usa imagens publicas do GHCR. Os secrets locais da VPS sao gerados no `.env`, com permissao `600`, e nenhum deles e impresso. Ao final, o instalador mostra o endereco de primeiro acesso (`http://<ip>:9000/setup`).
+O instalador publico fica em `https://get.dunckops.com/install.sh` e usa imagens publicas do GHCR. Os secrets locais da VPS sao gerados no `.env`, com permissao `600`, e nenhum deles e impresso. Ao final, o instalador mostra o endereco de primeiro acesso (`http://<ip>:8585/setup`). O painel usa a porta `8585` (instalacoes anteriores mantem a porta gravada no `.env`, normalmente `9000`); se estiver ocupada, o instalador escolhe a proxima livre. Para escolher outra: `curl -fsSL https://get.dunckops.com/install.sh | WEB_PORT=8080 bash`. As mensagens dos scripts saem em `pt-BR` ou `en`: `DUNCKOPS_LANG=pt-BR` (ou `en`) na linha do instalador; sem ele, vale o idioma do servidor (`LANG`). A escolha fica no `.env` e e seguida por `update.sh`, `rollback.sh` e `dunckops reset-password`.
 
 O pacote self-hosted sobe os servicos locais necessarios por padrao: `dunckops-db` (Postgres de controle), `backups-init`, `api`, `worker`, `web` e `docker-agent`. Instalacoes novas usam `dunckops-control-db` para o Postgres de controle: o `postgres:17-alpine` oficial sem o JIT (LLVM, ~200 MB), com os mesmos binarios e formato de dados; instalacoes anteriores seguem com `postgres:17-alpine` (`DUNCKOPS_CONTROL_DB_IMAGE` no `.env`). Ferramentas de cada engine so sao baixadas quando a engine e usada. Quando o proprio instalador instala o Docker, ele limpa o cache de pacotes e desliga o image store do containerd (`/etc/docker/daemon.json`), que guardaria uma copia compactada extra de cada imagem; um Docker ja existente nao e alterado. Os dados ficam em volumes Docker persistentes da propria VPS. Cada projeto novo recebe o storage padrao "Disco local" (volume `dunckops-local-backups`, montado em `/backups`; NAS via `DUNCKOPS_BACKUP_NFS`). Para tirar os backups da VPS, cadastre um MinIO/S3 proprio, R2, Azure Blob ou SFTP e use-o como destino ou replica. Instalacoes anteriores a 0.1.188 mantem o MinIO embutido: o instalador e o `update.sh` detectam as credenciais `LOCAL_MINIO_*` no `.env` e gravam `COMPOSE_PROFILES=minio`.
 

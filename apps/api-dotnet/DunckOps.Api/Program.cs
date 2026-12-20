@@ -251,6 +251,11 @@ builder.Services.AddAntiforgery(options =>
 });
 
 var connectionString = ConnectionStringHelper.ResolvePostgresConnectionString(builder.Configuration, builder.Environment);
+if (recoveryCli is not null)
+{
+    // The control database never uses Kerberos: skip the GSS probe, which prints a missing-library warning in the command output.
+    connectionString = new Npgsql.NpgsqlConnectionStringBuilder(connectionString) { GssEncryptionMode = Npgsql.GssEncryptionMode.Disable }.ConnectionString;
+}
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {

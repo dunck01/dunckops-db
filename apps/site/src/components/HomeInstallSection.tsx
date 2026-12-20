@@ -5,7 +5,7 @@ import { installCommand } from '../lib/links';
 
 export function HomeInstallSection() {
   const [copied, setCopied] = useState(false);
-  const command = installCommand;
+  const command = installCommand();
 
   function handleCopy() {
     navigator.clipboard.writeText(command).catch(() => {});
@@ -16,7 +16,7 @@ export function HomeInstallSection() {
   const requisitos = [
     { icon: Server, label: 'Linux x64 (amd64)' },
     { icon: Container, label: 'Docker com Compose v2' },
-    { icon: Cable, label: 'Painel na porta 9000 (configurável)' },
+    { icon: Cable, label: 'Painel na porta 8585 (configurável)' },
   ];
 
   return (

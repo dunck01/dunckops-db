@@ -39,10 +39,10 @@ Na sua maquina, edite acesso SSH real e mantenha tunel ativo:
 
 ```bash
 SSH_USER='usuario'; SSH_HOST='host-ou-dns-da-vps'; SSH_PORT='22'
-ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:9000:127.0.0.1:9000 -p "$SSH_PORT" "$SSH_USER@$SSH_HOST"
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8585:127.0.0.1:8585 -p "$SSH_PORT" "$SSH_USER@$SSH_HOST"
 ```
 
-Abra `http://localhost:9000/setup`. Substitua portas e destino pelo comando gerado
+Abra `http://localhost:8585/setup`. Substitua portas e destino pelo comando gerado
 no resumo, inclusive IPv6/binding restrito; porta local deve estar livre.
 Para diretorio personalizado, use `sudo env DUNCKOPS_INSTALL_DIR=/seu/diretorio WEB_PORT=9200 bash /caminho/real/install-offline.sh`.
 Conflitos imprimem caminho absoluto do bundle e preservam diretorio de instalacao.
@@ -67,7 +67,7 @@ Secrets ficam em `/opt/dunckops/.env` (ou `DUNCKOPS_INSTALL_DIR/.env`), com perm
 
 ## Primeiro acesso
 
-1. Abra o endereco mostrado no final da instalacao (`http://<ip>:9000/setup`) logo apos instalar: ate a primeira conta existir, quem abrir pode cria-la.
+1. Abra o endereco mostrado no final da instalacao (`http://<ip>:8585/setup`) logo apos instalar: ate a primeira conta existir, quem abrir pode cria-la.
 2. Informe nome, email e senha: essa conta e o Owner local. A organizacao pode ser renomeada depois em Configuracoes.
 3. Apos o bootstrap, use o login local da VPS; nao ha `/setup` em instancia ja configurada.
 

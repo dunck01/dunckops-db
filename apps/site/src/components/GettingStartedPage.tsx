@@ -1,4 +1,4 @@
-import { ArrowRight, Download, KeyRound, Laptop, RefreshCw, Server, ShieldCheck, Usb } from 'lucide-react';
+import { ArrowRight, Cable, Download, KeyRound, Laptop, RefreshCw, Server, ShieldCheck, Usb } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { t } from '../lib/i18n';
 import { discussionsUrl, docsUrl, installCommand, issuesUrl, offlineBundleUrl } from '../lib/links';
@@ -36,7 +36,7 @@ export function GettingStartedPage() {
           </div>
           <h2 className="mt-4 sm:mt-5 text-lg sm:text-xl font-semibold text-slate-100">{t('Instalação conectada')}</h2>
           <p className="mt-2 text-xs sm:text-sm leading-6 text-slate-400">{t('Use quando a VPS pode acessar a internet durante a instalação.')}</p>
-          <code className="mt-4 sm:mt-5 block rounded-xl border border-slate-800 bg-black/40 p-3.5 sm:p-4 text-xs leading-6 text-primary-200 break-all">{installCommand}</code>
+          <code className="mt-4 sm:mt-5 block rounded-xl border border-slate-800 bg-black/40 p-3.5 sm:p-4 text-xs leading-6 text-primary-200 break-all">{installCommand()}</code>
           <p className="mt-3 sm:mt-4 text-xs text-slate-500">{t('O instalador baixa a release publicada mais recente e as imagens Docker automaticamente.')}</p>
         </article>
 
@@ -63,7 +63,7 @@ export function GettingStartedPage() {
             <Step number={1} title={t('Baixe e confira o bundle')}>{t('Em uma máquina conectada, baixe da última release no GitHub o bundle e o arquivo .sha256, e confira com')} <code className={code}>sha256sum -c</code>.</Step>
             <Step number={2} title={t('Transfira para a VPS')}>{t('Copie o arquivo para a mídia removível e depois para um diretório local da VPS isolada.')}</Step>
             <Step number={3} title={t('Extraia e instale')}>{t('Extraia com')} <code className={code}>tar -xf dunckops-offline-vX.Y.Z.tar.xz</code>{t(', entre no diretório extraído e rode')} <code className={code}>sudo bash install-offline.sh</code>.</Step>
-            <Step number={4} title={t('Acesse a plataforma')}>{t('Abra')} <code className={code}>http://IP_DA_VPS:9000/setup</code> {t('para concluir a configuração inicial.')}</Step>
+            <Step number={4} title={t('Acesse a plataforma')}>{t('Abra')} <code className={code}>http://IP_DA_VPS:8585/setup</code> {t('para concluir a configuração inicial.')}</Step>
           </ol>
         </article>
 
@@ -73,6 +73,18 @@ export function GettingStartedPage() {
             <h2 className="mt-4 text-lg font-semibold text-slate-100">{t('Primeiro acesso')}</h2>
             <p className="mt-2 text-sm leading-6 text-slate-400">
               {t('Abra o endereço mostrado no final da instalação e crie a conta de administrador logo em seguida: até ela existir, quem abrir o endereço pode criá-la.')}
+            </p>
+          </article>
+
+          <article className="glass-panel rounded-2xl p-6">
+            <Cable className="h-5 w-5 text-primary-300" />
+            <h2 className="mt-4 text-lg font-semibold text-slate-100">{t('Porta do painel')}</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-400">
+              {t('O painel usa a porta 8585. Se ela estiver ocupada, o instalador escolhe a próxima livre e mostra o endereço no final. Para escolher outra:')}
+            </p>
+            <code className={`${code} mt-3 block overflow-x-auto`}>{installCommand(undefined, 'WEB_PORT=8080')}</code>
+            <p className="mt-3 text-sm leading-6 text-slate-400">
+              {t('Não abre? Libere a porta no firewall do provedor (AWS, Google Cloud, Azure e Oracle bloqueiam por padrão). Em casa ou numa VM local, use o endereço "Na mesma rede".')}
             </p>
           </article>
 

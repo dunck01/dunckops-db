@@ -50,11 +50,13 @@ Limites e detalhes por motor: `agents.md` ("Current Engine Surface") e `Docs/eng
 O fluxo de instalacao usa imagens publicas no GHCR. O instalador gera os secrets locais no `.env` privado da VPS (permissao `600`) e sobe o Postgres de controle junto com a plataforma. Ao final, o instalador mostra o endereco do painel: abra, informe nome, email e senha e pronto. Demais usuarios usam contas locais da VPS.
 
 ```bash
-# Defina DUNCKOPS_VERSION com uma release X.Y.Z realmente publicada, sem v; nunca latest.
-curl -fsSL https://get.dunckops.com/install.sh | sudo env DUNCKOPS_VERSION="${DUNCKOPS_VERSION:?Selecione uma release publicada}" bash
+# Mensagens em portugues; sem DUNCKOPS_LANG o instalador segue o idioma do servidor (ingles na maioria das VPS).
+curl -fsSL https://get.dunckops.com/install.sh | DUNCKOPS_LANG=pt-BR bash
+# Versao especifica (release X.Y.Z publicada, sem v; nunca latest):
+curl -fsSL https://get.dunckops.com/install.sh | DUNCKOPS_LANG=pt-BR DUNCKOPS_VERSION=X.Y.Z bash
 ```
 
-Ambientes isolados usam o [bundle offline](infra/offline/README.md), com o mesmo `/setup` protegido pelo token privado do instalador. Nao existe cadastro anonimo de administrador. Preserve `.env` e volumes em atualizacoes e recuperacao.
+O instalador se reexecuta com `sudo` quando preciso. O idioma (`pt-BR` ou `en`) fica gravado no `.env` e vale tambem para `update.sh`, `rollback.sh` e `dunckops reset-password`. Ambientes isolados usam o [bundle offline](infra/offline/README.md), com o mesmo primeiro acesso em `/setup`. Preserve `.env` e volumes em atualizacoes e recuperacao.
 
 ### Infra local
 
@@ -129,10 +131,12 @@ pnpm release:next      # roda ci:local, publica imagens no GHCR e os arquivos de
 ## Portas na VPS e Coolify
 
 Instaladores online e offline verificam sockets TCP e portas publicadas pelo Docker.
-Padroes: Web `9000`, API `9100` (instalacoes antigas com MinIO embutido: MinIO API `9002`, console `9001`).
-Em instalacao nova, padrao ocupado recebe primeira alternativa livre desde `9003`,
+Padroes: Web `8585`, API `8586`. Instalacoes anteriores a 0.1.197 mantem Web `9000` e API `9100`;
+as antigas com MinIO embutido tambem MinIO API `9002` e console `9001`.
+Em instalacao nova, padrao ocupado recebe primeira alternativa livre desde `8587`,
 sem reutilizar portas dos outros servicos. Valores escolhidos ficam no `.env` da
-instalacao e aparecem no resumo como bindings completos.
+instalacao e aparecem no resumo como bindings completos. Porta propria:
+`curl -fsSL https://get.dunckops.com/install.sh | WEB_PORT=8080 bash`.
 Acesso depende da rede/firewall existente. Nunca use HTTP publico para senhas
 ou tokens de setup.
 Docker Agent de producao nao publica porta no host.
@@ -170,11 +174,11 @@ Alternativa segura: execute na sua maquina, editando usuario, host e porta SSH r
 
 ```bash
 SSH_USER='usuario'; SSH_HOST='host-ou-dns-da-vps'; SSH_PORT='22'
-ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:9000:127.0.0.1:9000 -p "$SSH_PORT" "$SSH_USER@$SSH_HOST"
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8585:127.0.0.1:8585 -p "$SSH_PORT" "$SSH_USER@$SSH_HOST"
 ```
 
-Com tunel ativo, abra `http://localhost:9000/login` (offline: `/setup`). Substitua
-ambas portas `9000` pela Web selecionada; destino deve ser host local do binding
+Com tunel ativo, abra `http://localhost:8585/login` (offline: `/setup`). Substitua
+ambas portas `8585` pela Web selecionada; destino deve ser host local do binding
 (`0.0.0.0` usa `127.0.0.1`, `::` usa `[::1]`). Resumo imprime comando correspondente.
 Porta local deve estar livre. IP detectado serve somente diagnostico, nao prova acesso externo.
 Diretorio personalizado: inclua `DUNCKOPS_INSTALL_DIR=/seu/diretorio` no `sudo env`

@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace DunckOps.Api.Cli;
 
 // Server-side account recovery, run inside the API container by someone with root on the host:
-//   sudo docker exec -it dunckops-api dunckops reset-password <email> [--disable-mfa] [--lang en]
+//   sudo docker exec -it dunckops-api dunckops reset-password <email> [--disable-mfa] [--lang pt-BR|en]
 // It prints a single-use code (and link) that lets the account owner choose a new password at /reset-password.
 internal sealed class PasswordRecoveryCli
 {
@@ -33,7 +33,10 @@ internal sealed class PasswordRecoveryCli
             return null;
 
         var rest = args.Skip(1).ToList();
-        var english = (Environment.GetEnvironmentVariable("LANG") ?? string.Empty).StartsWith("en", StringComparison.OrdinalIgnoreCase);
+        // Language chosen at install time (DUNCKOPS_LANG), else the container locale; Portuguese only when asked for.
+        var language = Environment.GetEnvironmentVariable("DUNCKOPS_LANG");
+        if (string.IsNullOrWhiteSpace(language)) language = Environment.GetEnvironmentVariable("LANG");
+        var english = !(language ?? string.Empty).StartsWith("pt", StringComparison.OrdinalIgnoreCase);
         var langIndex = rest.FindIndex(a => a == "--lang");
         if (langIndex >= 0 && langIndex + 1 < rest.Count)
         {
@@ -55,8 +58,8 @@ internal sealed class PasswordRecoveryCli
     public int PrintHelp()
     {
         Console.WriteLine(L(
-            "Uso: dunckops reset-password <email> [--disable-mfa] [--lang en]",
-            "Usage: dunckops reset-password <email> [--disable-mfa] [--lang en]"));
+            "Uso: dunckops reset-password <email> [--disable-mfa] [--lang pt-BR|en]",
+            "Usage: dunckops reset-password <email> [--disable-mfa] [--lang pt-BR|en]"));
         Console.WriteLine(L(
             "  Gera um codigo de uso unico (30 min) para a conta escolher uma senha nova em /reset-password.",
             "  Issues a single-use code (30 min) so the account can choose a new password at /reset-password."));

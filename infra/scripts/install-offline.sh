@@ -7,6 +7,13 @@ BUNDLE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INSTALL_DIR="${DUNCKOPS_INSTALL_DIR:-/opt/dunckops}"
 BUNDLE_VERSION="$(tr -d '\r\n' < "$BUNDLE_DIR/version.txt")"
 
+# Messages in pt-BR or English: DUNCKOPS_LANG, else the language the installer saved in .env, else the system locale.
+DK_LANG="${DUNCKOPS_LANG:-}"
+[ -n "$DK_LANG" ] || DK_LANG="$(sed -n 's/^DUNCKOPS_LANG=//p' "$INSTALL_DIR/.env" 2> /dev/null | tail -n 1 || true)"
+case "${DK_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}" in pt*|PT*) DK_LANG=pt-BR ;; *) DK_LANG=en ;; esac
+L() { if [ "$DK_LANG" = pt-BR ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+msg() { L "$1" "$2"; printf '\n'; }
+
 random_secret() {
     if command -v openssl >/dev/null 2>&1; then
         openssl rand -hex 32
@@ -59,13 +66,13 @@ read_env_value() {
 }
 
 if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
-    echo "ERRO: Docker Engine e Docker Compose v2 devem estar instalados antes da instalacao offline."
-    echo "Consulte a documentacao da sua distribuicao para instalar os pacotes Docker a partir da sua midia interna."
+    msg "ERRO: Docker Engine e Docker Compose v2 devem estar instalados antes da instalação offline." "ERROR: Docker Engine and Docker Compose v2 must be installed before the offline installation."
+    msg "Consulte a documentação da sua distribuição para instalar os pacotes Docker a partir da sua mídia interna." "See your distribution's documentation to install the Docker packages from your internal media."
     exit 1
 fi
 
 if [ ! -f "$BUNDLE_DIR/images.tar" ] || [ ! -f "$BUNDLE_DIR/SHA256SUMS" ]; then
-    echo "ERRO: bundle offline incompleto."
+    msg "ERRO: pacote offline incompleto." "ERROR: incomplete offline bundle."
     exit 1
 fi
 
@@ -73,7 +80,7 @@ if command -v sha256sum >/dev/null 2>&1; then
     (cd "$BUNDLE_DIR" && sha256sum --check SHA256SUMS)
 fi
 
-echo "Carregando imagens DunckOps $BUNDLE_VERSION..."
+msg "Carregando imagens DunckOps $BUNDLE_VERSION..." "Loading DunckOps $BUNDLE_VERSION images..."
 docker load --input "$BUNDLE_DIR/images.tar"
 
 # images.tar integrity was verified via SHA256SUMS; ensure every expected reference
@@ -82,7 +89,7 @@ if [ -f "$BUNDLE_DIR/offline-images.list" ]; then
     while IFS= read -r image_ref; do
         [ -n "$image_ref" ] || continue
         if ! docker image inspect "$image_ref" >/dev/null 2>&1; then
-            echo "ERRO: imagem $image_ref ausente apos carregar o bundle offline."
+            msg "ERRO: imagem $image_ref ausente depois de carregar o pacote offline." "ERROR: image $image_ref missing after loading the offline bundle."
             exit 1
         fi
     done < "$BUNDLE_DIR/offline-images.list"
@@ -121,7 +128,7 @@ setup_token="${setup_token:-$(read_env_value DUNCKOPS_SETUP_TOKEN)}"
 setup_token="${setup_token:-${Setup__Token:-${DUNCKOPS_SETUP_TOKEN:-}}}"
 if [[ -n "${setup_token//[[:space:]]/}" ]]; then
     if [[ ${#setup_token} -lt 32 || "$setup_token" == *[$'\r\n']* ]]; then
-        echo "ERRO: DUNCKOPS_SETUP_TOKEN deve ter pelo menos 32 caracteres e ser seguro para .env (ou ficar vazio)."
+        msg "ERRO: DUNCKOPS_SETUP_TOKEN deve ter pelo menos 32 caracteres e ser seguro para o .env (ou ficar vazio)." "ERROR: DUNCKOPS_SETUP_TOKEN must have at least 32 characters and be safe for .env (or be empty)."
         exit 1
     fi
     set_env_value "DUNCKOPS_SETUP_TOKEN" "$setup_token"
@@ -131,6 +138,7 @@ else
 fi
 
 set_env_value "REGISTRY_OWNER" "dunck01"
+set_env_value "DUNCKOPS_LANG" "$DK_LANG"
 set_env_value "DUNCKOPS_VERSION" "$BUNDLE_VERSION"
 # MySQL, MariaDB and MongoDB are public engines: always enabled (migrates older installs).
 set_env_value "MULTI_ENGINE_OPERATIONS_ENABLED" "true"
@@ -140,7 +148,7 @@ if [ -f "$BUNDLE_DIR/offline-images.env" ]; then
     while IFS= read -r line; do
         [ -n "$line" ] || continue
         if [[ ! "$line" =~ ^(DUNCKOPS_[A-Z0-9_]+_IMAGE)=(localhost/dunckops-offline/[a-z0-9._-]+:[0-9a-f]{12})$ ]]; then
-            echo "ERRO: entrada invalida em offline-images.env."
+            msg "ERRO: entrada inválida em offline-images.env." "ERROR: invalid entry in offline-images.env."
             exit 1
         fi
         set_env_value "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
@@ -159,13 +167,13 @@ export ENGINE_PROVISIONING_ALLOW_IMAGE_PULL=false
 COMPOSE_ARGS="-f docker-compose.prod.yml -f docker-compose.docker-ops.prod.yml"
 multi="$(docker compose $COMPOSE_ARGS config --format json | sed -n 's/.*"MULTI_ENGINE_OPERATIONS_ENABLED": "\([^"]*\)".*/\1/p' | sort -u)"
 if [[ "${multi:-false}" != true && "${multi:-false}" != false ]]; then
-    echo "ERRO: MULTI_ENGINE_OPERATIONS_ENABLED deve ser true ou false."
+    msg "ERRO: MULTI_ENGINE_OPERATIONS_ENABLED deve ser true ou false." "ERROR: MULTI_ENGINE_OPERATIONS_ENABLED must be true or false."
     exit 1
 fi
 COMPOSE_PROFILES="$(install_profiles)" docker compose $COMPOSE_ARGS up --pull never -d
 wait_install_ready
 
-echo "Instalacao offline concluida."
-echo "Para atualizar, baixe e execute um novo bundle offline."
+msg "Instalação offline concluída." "Offline installation complete."
+msg "Para atualizar, baixe e execute um novo pacote offline." "To update, download and run a new offline bundle."
 echo ""
 report_install_access setup

@@ -19,7 +19,7 @@
 
 ## Runtime
 
-- API exposta em `9000` apenas por proxy HTTPS.
+- Painel (porta `8585`, ou a gravada em `WEB_PORT`) exposto apenas por proxy HTTPS.
 - Worker Hangfire ativo e visivel no healthcheck.
 - `/health` saudavel antes de liberar trafego.
 - `/metrics` protegido por rede/allowlist quando exposto para Prometheus.
