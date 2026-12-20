@@ -1,5 +1,4 @@
 import i18next from 'i18next';
-import { initReactI18next } from 'react-i18next';
 import messages, { portugueseMessages } from './messages';
 
 export type Language = 'en' | 'pt-BR';
@@ -40,10 +39,10 @@ export function initializeLanguageRoutes(): void {
   }
 }
 
-void i18next.use(initReactI18next).init({
+void i18next.init({
   lng: language,
   fallbackLng: 'pt-BR',
-  initImmediate: false,
+  initAsync: false,
   keySeparator: false,
   nsSeparator: false,
   interpolation: { escapeValue: false },

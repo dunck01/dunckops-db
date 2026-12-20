@@ -38,7 +38,7 @@ jobs:
       release: ${{ steps.plan.outputs.release }}
       site: ${{ steps.plan.outputs.site }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - id: plan
@@ -80,23 +80,23 @@ jobs:
           sudo rm -rf /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
           docker system prune -af
           df -h /
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: dunckops-db
           fetch-depth: 0
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: dunck01/dunck01.github.io
           path: dunck01.github.io
           ssh-key: ${{ secrets.DIST_DEPLOY_KEY }}
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Identidade do Git
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898283+github-actions[bot]@users.noreply.github.com"
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.repository_owner }}
@@ -117,18 +117,18 @@ jobs:
     environment: release
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: dunckops-db
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           repository: dunck01/dunck01.github.io
           path: dunck01.github.io
           ssh-key: ${{ secrets.DIST_DEPLOY_KEY }}
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 11
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
