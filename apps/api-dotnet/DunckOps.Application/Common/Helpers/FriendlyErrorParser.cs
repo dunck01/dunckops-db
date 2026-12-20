@@ -70,6 +70,8 @@ public static class FriendlyErrorParser
 
     public static string Parse(string rawError, string? context = null)
     {
+        if (PostgresProvisioningErrors.Localize(rawError) is { } known) return known;
+
         if (rawError?.Contains("postgres.clone_", StringComparison.OrdinalIgnoreCase) == true &&
             rawError.Contains("_preserved", StringComparison.OrdinalIgnoreCase))
         {
@@ -210,7 +212,7 @@ public static class FriendlyErrorParser
     public static string? LocalizeJobError(string? code) => code == "physical_snapshot.reconciled_absent"
         ? LocalizedText.Select("O snapshot físico falhou e o agente confirmou que nenhum artefato permaneceu.",
             "The physical snapshot failed and the agent confirmed that no artifacts remained.")
-        : code;
+        : PostgresProvisioningErrors.Localize(code) ?? code;
 
     private static bool IsShortUserMessage(string message)
     {

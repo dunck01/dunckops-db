@@ -931,7 +931,7 @@ public class BackgroundJobService : IBackgroundJobService
                     job.ValidationResult = "failed";
                 if ((isConnectionImport || isCleanProvision) && job.SourceDatabase is { IsTemporary: true } temporary)
                     temporary.Deactivate();
-                job.ErrorMessage = FormatRestoreError(ex);
+                job.ErrorMessage = FormatRestoreError(ex, isConnectionImport || isCleanProvision);
                 drillErrorPt = ex.Data["message.pt"] as string;
                 drillErrorEn = ex.Data["message.en"] as string;
                 job.CompletedAt = DateTime.UtcNow;
@@ -1688,7 +1688,8 @@ public class BackgroundJobService : IBackgroundJobService
                             importSource,
                             new PostgresImportConnection("host.docker.internal", cloneResult.HostPort, targetDatabaseName, targetUsername, targetPassword),
                             effectiveImportMajor,
-                            importPreflight.Extensions),
+                            importPreflight.Extensions,
+                            cloneResult.ContainerName),
                         cancellationToken);
                     await PublishRestoreLogAsync(logPublisher, job.Id, "Info", "Dados restaurados e banco de destino validado com sucesso.");
                 }
@@ -2371,7 +2372,7 @@ public class BackgroundJobService : IBackgroundJobService
         return FriendlyErrorParser.Parse(stderr, "backup");
     }
 
-    private static string FormatRestoreError(Exception exception)
+    private static string FormatRestoreError(Exception exception, bool isProvisioning = false)
     {
         // Our own validation messages are already safe and localized (e.g. not enough disk for the clone).
         if (exception is BusinessException business) return business.Message;
@@ -2413,6 +2414,7 @@ public class BackgroundJobService : IBackgroundJobService
 
         // Exception messages can contain provider diagnostics and stack traces.
         // Keep those in technical logs, never append them to public job errors.
+        if (isProvisioning) return PostgresProvisioningErrors.Fallback;
         return LocalizedText.Select("Não foi possível concluir o restore.", "Unable to complete the restore.");
     }
 

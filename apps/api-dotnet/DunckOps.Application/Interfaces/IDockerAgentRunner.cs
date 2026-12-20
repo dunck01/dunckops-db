@@ -146,5 +146,7 @@ public sealed record DockerPostgresImportRequest(
     PostgresImportConnection Source,
     PostgresImportConnection Target,
     int ServerMajor,
-    IReadOnlyList<string> RequiredExtensions
+    IReadOnlyList<string> RequiredExtensions,
+    // Lets the agent copy over the internal Docker network instead of the published host port (host firewalls drop it).
+    string? TargetContainer = null
 );

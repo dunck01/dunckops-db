@@ -147,6 +147,8 @@ public class PostgreSqlAdapter : IDatabaseEngineAdapter
         builder.Database = instance.DatabaseName;
         if (DunckOps.Application.Common.Helpers.ProvisionedDatabaseEndpoint.RegisteredInternal(instance) is { } endpoint)
         { builder.Host = endpoint.Host; builder.Port = endpoint.Port; }
+        else if (DunckOps.Application.Common.Helpers.ProvisionedDatabaseEndpoint.PostgresContainerHost(instance) is { } containerHost)
+        { builder.Host = containerHost; builder.Port = 5432; }
         else if (instance.Provider is DatabaseProvider.Docker or DatabaseProvider.DockerClone &&
                   string.Equals(System.Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase) &&
                   (string.Equals(builder.Host, "localhost", StringComparison.OrdinalIgnoreCase) || builder.Host is "127.0.0.1" or "::1"))

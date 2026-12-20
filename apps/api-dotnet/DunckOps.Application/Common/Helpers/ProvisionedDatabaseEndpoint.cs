@@ -41,6 +41,20 @@ public static class ProvisionedDatabaseEndpoint
         return (database.ContainerId[..12], port);
     }
 
+    /// <summary>
+    /// Internal Docker name of a managed PostgreSQL container, when this process shares its network. The published host
+    /// port is not a safe route from a container: a host firewall (ufw) drops it. Null = keep the registered address.
+    /// </summary>
+    public static string? PostgresContainerHost(DatabaseInstance database)
+    {
+        if (!RunningInContainer || database.Engine != DatabaseEngine.Postgresql
+            || database.Provider is not (DatabaseProvider.Docker or DatabaseProvider.DockerClone)
+            || string.IsNullOrWhiteSpace(database.ContainerId)) return null;
+        var candidate = database.ResolveContainerDnsName();
+        try { return Dns.GetHostAddresses(candidate).Length > 0 ? candidate : null; }
+        catch (Exception ex) when (ex is System.Net.Sockets.SocketException or ArgumentException) { return null; }
+    }
+
     public static (string Host, int Port) ForCreation(DockerEngineContainerResult result, IConfiguration configuration)
     {
         if (!Regex.IsMatch(result.ContainerId, "^[a-f0-9]{64}$")

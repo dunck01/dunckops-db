@@ -157,7 +157,7 @@ public class ListJobsQueryHandler : IRequestHandler<ListJobsQuery, JobsListDto>
                     restore.StartedAt,
                     restore.CompletedAt,
                     restore.DurationMs,
-                    restore.ErrorMessage,
+                    FriendlyErrorParser.LocalizeJobError(restore.ErrorMessage),
                     restore.Attempts,
                     null,
                     !isDatabaseImport && !isCleanProvision && restore.SourceDatabase != null ? new

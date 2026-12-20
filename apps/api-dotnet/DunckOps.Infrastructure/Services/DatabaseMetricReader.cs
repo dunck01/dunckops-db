@@ -90,7 +90,7 @@ public class DatabaseMetricReader : IDatabaseMetricReader
             return new DatabaseRuntimeMetrics(1, sizeBytes, 99.0, 0, 0, 0, 0, 0, 0, DateTime.UtcNow);
         }
 
-        var connectionString = NormalizeConnectionString(decryptedConnectionString, database.DatabaseName);
+        var connectionString = PostgresConnectionString(database, decryptedConnectionString);
         if (string.IsNullOrWhiteSpace(connectionString))
         {
             return null;
@@ -157,7 +157,7 @@ public class DatabaseMetricReader : IDatabaseMetricReader
             ? _encryptionService.Decrypt(encryptedVal)
             : null;
 
-        var connectionString = NormalizeConnectionString(decryptedConnectionString, database.DatabaseName);
+        var connectionString = PostgresConnectionString(database, decryptedConnectionString);
         if (string.IsNullOrWhiteSpace(connectionString))
         {
             return result;
@@ -272,6 +272,15 @@ public class DatabaseMetricReader : IDatabaseMetricReader
         }
 
         return result;
+    }
+
+    private static string? PostgresConnectionString(DunckOps.Domain.Entities.DatabaseInstance database, string? value)
+    {
+        var normalized = NormalizeConnectionString(value, database.DatabaseName);
+        if (string.IsNullOrWhiteSpace(normalized) ||
+            DunckOps.Application.Common.Helpers.ProvisionedDatabaseEndpoint.PostgresContainerHost(database) is not { } containerHost)
+            return normalized;
+        return new NpgsqlConnectionStringBuilder(normalized) { Host = containerHost, Port = 5432 }.ConnectionString;
     }
 
     private static string? NormalizeConnectionString(string? value, string fallbackDatabaseName)

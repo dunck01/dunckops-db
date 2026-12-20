@@ -95,7 +95,7 @@ public class GetJobByIdQueryHandler : IRequestHandler<GetJobByIdQuery, JobListIt
                     restore.StartedAt,
                     restore.CompletedAt,
                     restore.DurationMs,
-                    restore.ErrorMessage,
+                    FriendlyErrorParser.LocalizeJobError(restore.ErrorMessage),
                     restore.Attempts,
                     null,
                     !isDatabaseImport && !isCleanProvision && restore.SourceDatabase != null ? new

@@ -337,7 +337,7 @@ app.MapPost("/api/postgres-imports/preflight", async ([FromBody] PostgresImportC
         cancellationToken);
     if (probe.ExitCode != 0)
     {
-        return Results.Problem($"Não foi possível validar a origem PostgreSQL. {probe.Output.Trim()}", statusCode: StatusCodes.Status400BadRequest);
+        return PostgresImportProblem("source_probe", ClassifyPostgresSourceFailure(probe.Output), probe.Output, source);
     }
 
     var fields = probe.Output.Trim().Split('|');
@@ -378,9 +378,7 @@ app.MapPost("/api/postgres-imports/preflight", async ([FromBody] PostgresImportC
         cancellationToken);
     if (dumpProbe.ExitCode != 0)
     {
-        return Results.Problem(
-            $"O cliente PostgreSQL {dumpClientMajor} não conseguiu exportar o schema da origem. {dumpProbe.Output.Trim()}",
-            statusCode: StatusCodes.Status400BadRequest);
+        return PostgresImportProblem("source_schema_export", ClassifyPostgresSourceFailure(dumpProbe.Output), dumpProbe.Output, source);
     }
 
     var extensions = fields[3]
@@ -404,6 +402,20 @@ app.MapPost("/api/postgres-imports/execute", async ([FromBody] DockerPostgresImp
     }
 
     var effectiveNetwork = await ResolveEffectiveDockerNetworkAsync(client, backupRuntimeNetwork, cancellationToken);
+    request = request with { Target = await ResolvePostgresImportTargetAsync(client, request, effectiveNetwork, cancellationToken) };
+
+    // Prove the route to the destination before exporting anything from the source.
+    var targetProbe = await RunPostgresClientCommandAsync(
+        client,
+        request.ServerMajor,
+        request.Target,
+        "for i in 1 2 3; do psql -v ON_ERROR_STOP=1 -tAc 'SELECT 1' && exit 0; sleep 2; done; exit 1",
+        effectiveNetwork,
+        cancellationToken);
+    if (targetProbe.ExitCode != 0)
+    {
+        return PostgresImportProblem("target_probe", "postgres.import_target_unreachable", targetProbe.Output, request.Source, request.Target);
+    }
 
     var requiredExtensions = request.RequiredExtensions
         .Where(extension => !string.Equals(extension, "plpgsql", StringComparison.OrdinalIgnoreCase))
@@ -426,20 +438,23 @@ app.MapPost("/api/postgres-imports/execute", async ([FromBody] DockerPostgresImp
 
         if (!string.IsNullOrWhiteSpace(extensionCheck.Output))
         {
-            return Results.Problem($"O destino PostgreSQL {request.ServerMajor} não disponibiliza as extensões exigidas pela origem: {extensionCheck.Output.Trim()}.", statusCode: StatusCodes.Status400BadRequest);
+            return PostgresImportProblem("extensions", "postgres.import_extensions_unavailable", extensionCheck.Output, request.Source, request.Target);
         }
     }
 
     var importResult = await RunPostgresImportCommandAsync(client, request, effectiveNetwork, cancellationToken);
     if (importResult.ExitCode != 0)
     {
-        return Results.Problem($"A importação PostgreSQL falhou. {importResult.Output.Trim()}", statusCode: StatusCodes.Status400BadRequest);
+        // RunPostgresImportCommandAsync exits with 81 when the export fails and 82 when the load fails.
+        return PostgresImportProblem("copy",
+            importResult.ExitCode == 81 ? ClassifyPostgresSourceFailure(importResult.Output) : "postgres.import_restore_failed",
+            importResult.Output, request.Source, request.Target);
     }
 
     var validation = await RunPostgresClientCommandAsync(client, request.ServerMajor, request.Target, "psql -v ON_ERROR_STOP=1 -tAc 'SELECT 1'", effectiveNetwork, cancellationToken);
     if (validation.ExitCode != 0 || validation.Output.Trim() != "1")
     {
-        return Results.Problem($"A validação do banco importado falhou. {validation.Output.Trim()}", statusCode: StatusCodes.Status500InternalServerError);
+        return PostgresImportProblem("validation", "postgres.import_validation_failed", validation.Output, request.Source, request.Target);
     }
 
     const string countTablesQuery = "psql -v ON_ERROR_STOP=1 -tAc \"SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND c.relkind IN ('r', 'p')\"";
@@ -451,9 +466,8 @@ app.MapPost("/api/postgres-imports/execute", async ([FromBody] DockerPostgresImp
         !long.TryParse(targetTableCountResult.Output.Trim(), out var targetTables) ||
         sourceTables != targetTables)
     {
-        return Results.Problem(
-            $"A validação de tabelas do banco importado falhou (origem={sourceTableCountResult.Output.Trim()}, destino={targetTableCountResult.Output.Trim()}).",
-            statusCode: StatusCodes.Status500InternalServerError);
+        return PostgresImportProblem("table_count", "postgres.import_validation_failed",
+            $"source={sourceTableCountResult.Output.Trim()} target={targetTableCountResult.Output.Trim()}", request.Source, request.Target);
     }
 
     return Results.Ok();
@@ -918,9 +932,7 @@ app.MapPost("/api/postgres-clones", async ([FromBody] DockerPostgresCloneRequest
 
     if (await ContainerExistsAsync(client, containerName, cancellationToken))
     {
-        return Results.Problem(
-            $"Já existe um container Docker com o nome '{containerName}'. Escolha outro nome de banco/branch.",
-            statusCode: StatusCodes.Status409Conflict);
+        return Results.Problem(title: "postgres.clone_name_in_use", statusCode: StatusCodes.Status409Conflict);
     }
 
     string? targetContainerId = null;
@@ -1020,9 +1032,8 @@ app.MapPost("/api/postgres-clones", async ([FromBody] DockerPostgresCloneRequest
         }
         catch (Exception ex)
         {
-            return Results.Problem(
-                $"Não foi possível preparar a imagem PostgreSQL '{postgresImage}'. {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
+            Console.Error.WriteLine($"PostgreSQL runtime image {postgresImage} failed: {ex.Message}");
+            return Results.Problem(title: "postgres.runtime_image_failed", statusCode: StatusCodes.Status500InternalServerError);
         }
 
         Console.WriteLine($"[DEBUG] Final postgresImage resolved to: {postgresImage}");
@@ -1492,9 +1503,7 @@ app.MapPost("/api/postgres-clones", async ([FromBody] DockerPostgresCloneRequest
         Console.Error.WriteLine($"PostgreSQL clone {containerName} failed: {ex.GetType().Name}");
         if (ex is DockerApiException dockerEx && dockerEx.StatusCode == System.Net.HttpStatusCode.Conflict)
         {
-            return Results.Problem(
-                $"Já existe um container Docker com o nome '{containerName}'. Escolha outro nome de banco/branch.",
-                statusCode: StatusCodes.Status409Conflict);
+            return Results.Problem(title: "postgres.clone_name_in_use", statusCode: StatusCodes.Status409Conflict);
         }
 
         if (targetContainerId != null)
@@ -2015,6 +2024,47 @@ static string SanitizeDockerName(string value)
 
 static string ShellQuote(string value) => "'" + value.Replace("'", "'\"'\"'") + "'";
 
+// Technical output stays in the agent log (passwords removed); callers get a stable code the API translates.
+static IResult PostgresImportProblem(string stage, string code, string output, params PostgresImportConnection[] connections)
+{
+    var safe = output.Trim();
+    foreach (var connection in connections)
+        if (!string.IsNullOrEmpty(connection.Password)) safe = safe.Replace(connection.Password, "***", StringComparison.Ordinal);
+    Console.Error.WriteLine($"PostgreSQL import failed at {stage} ({code}): {(safe.Length > 2000 ? safe[^2000..] : safe)}");
+    return Results.Problem(title: code, statusCode: StatusCodes.Status400BadRequest);
+}
+
+static string ClassifyPostgresSourceFailure(string output)
+{
+    bool Has(params string[] values) => values.Any(value => output.Contains(value, StringComparison.OrdinalIgnoreCase));
+    if (Has("authentication failed", "no pg_hba.conf entry", "permission denied for database", "connection is insecure") ||
+        Regex.IsMatch(output, "(role|database) \"[^\"]*\" does not exist", RegexOptions.IgnoreCase))
+        return "postgres.import_source_auth_failed";
+    if (Has("could not translate host name", "connection refused", "timeout expired", "timed out", "no route to host", "network is unreachable"))
+        return "postgres.import_source_unreachable";
+    return "postgres.import_source_export_failed";
+}
+
+// The copy runs in a container of the same Docker network as the new database: reach it there, not through the published
+// host port, which a host firewall such as ufw drops. Falls back to the address sent by the API.
+static async Task<PostgresImportConnection> ResolvePostgresImportTargetAsync(
+    IDockerClient client, DockerPostgresImportRequest request, string? networkMode, CancellationToken cancellationToken)
+{
+    if (string.IsNullOrWhiteSpace(request.TargetContainer)) return request.Target;
+    try
+    {
+        var target = await client.Containers.InspectContainerAsync(request.TargetContainer, cancellationToken);
+        var networks = target.NetworkSettings?.Networks;
+        if (networks is null) return request.Target;
+        // User-defined networks resolve the short container ID; the default bridge has no DNS, so use the address.
+        if (!string.IsNullOrWhiteSpace(networkMode))
+            return networks.ContainsKey(networkMode) ? request.Target with { Host = target.ID[..12], Port = 5432 } : request.Target;
+        return networks.TryGetValue("bridge", out var bridge) && !string.IsNullOrWhiteSpace(bridge.IPAddress)
+            ? request.Target with { Host = bridge.IPAddress, Port = 5432 } : request.Target;
+    }
+    catch (DockerContainerNotFoundException) { return request.Target; }
+}
+
 static bool IsValidPostgresImportConnection(PostgresImportConnection connection) =>
     !string.IsNullOrWhiteSpace(connection.Host) &&
     connection.Port is > 0 and <= 65535 &&
@@ -2355,7 +2405,8 @@ static async Task<(int ExitCode, string Output)> RunPostgresClientCommandAsync(
             $"PGPORT={connection.Port}",
             $"PGDATABASE={connection.Database}",
             $"PGUSER={connection.Username}",
-            $"PGPASSWORD={connection.Password}"
+            $"PGPASSWORD={connection.Password}",
+            "PGCONNECT_TIMEOUT=15"
         },
         HostConfig = new HostConfig
         {
@@ -2392,8 +2443,8 @@ static async Task<(int ExitCode, string Output)> RunPostgresImportCommandAsync(
 {
     await EnsurePostgresClientImageAsync(client, request.ServerMajor, cancellationToken);
     const string command = "umask 077; trap 'rm -f /tmp/import.dump' EXIT; " +
-        "PGPASSWORD=\"$SOURCE_PASSWORD\" pg_dump -h \"$SOURCE_HOST\" -p \"$SOURCE_PORT\" -U \"$SOURCE_USERNAME\" -d \"$SOURCE_DATABASE\" --format=custom --no-owner --no-acl --no-tablespaces --file=/tmp/import.dump && " +
-        "PGPASSWORD=\"$TARGET_PASSWORD\" pg_restore --exit-on-error --no-owner --no-acl --no-tablespaces -h \"$TARGET_HOST\" -p \"$TARGET_PORT\" -U \"$TARGET_USERNAME\" -d \"$TARGET_DATABASE\" /tmp/import.dump";
+        "PGPASSWORD=\"$SOURCE_PASSWORD\" pg_dump -h \"$SOURCE_HOST\" -p \"$SOURCE_PORT\" -U \"$SOURCE_USERNAME\" -d \"$SOURCE_DATABASE\" --format=custom --no-owner --no-acl --no-tablespaces --file=/tmp/import.dump || exit 81; " +
+        "PGPASSWORD=\"$TARGET_PASSWORD\" pg_restore --exit-on-error --no-owner --no-acl --no-tablespaces -h \"$TARGET_HOST\" -p \"$TARGET_PORT\" -U \"$TARGET_USERNAME\" -d \"$TARGET_DATABASE\" /tmp/import.dump || exit 82";
     var container = await client.Containers.CreateContainerAsync(new CreateContainerParameters
     {
         Image = $"postgres:{request.ServerMajor}-alpine",
@@ -2411,7 +2462,8 @@ static async Task<(int ExitCode, string Output)> RunPostgresImportCommandAsync(
             $"TARGET_PORT={request.Target.Port}",
             $"TARGET_DATABASE={request.Target.Database}",
             $"TARGET_USERNAME={request.Target.Username}",
-            $"TARGET_PASSWORD={request.Target.Password}"
+            $"TARGET_PASSWORD={request.Target.Password}",
+            "PGCONNECT_TIMEOUT=15"
         },
         HostConfig = new HostConfig
         {
@@ -3365,7 +3417,7 @@ public sealed record PostgresImportPreflightResponse(
     IReadOnlyList<string> Extensions,
     bool RequiresVersionUpgrade = false,
     int RecommendedTargetMajor = 0);
-public sealed record DockerPostgresImportRequest(PostgresImportConnection Source, PostgresImportConnection Target, int ServerMajor, IReadOnlyList<string> RequiredExtensions);
+public sealed record DockerPostgresImportRequest(PostgresImportConnection Source, PostgresImportConnection Target, int ServerMajor, IReadOnlyList<string> RequiredExtensions, string? TargetContainer = null);
 public sealed record CreateEngineInstanceRequest(string Engine, string Name, string? Version, string? DatabaseName, string? Username, string? Password, Guid CompanyId, string? SourceConnectionString = null,
     Guid? OperationId = null, Guid? ProjectId = null)
 { public override string ToString() => nameof(CreateEngineInstanceRequest); }

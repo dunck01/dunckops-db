@@ -662,6 +662,9 @@ public partial class DockerAgentRunner : IDockerAgentRunner
         if (!response.IsSuccessStatusCode)
         {
             var content = await response.Content.ReadAsStringAsync();
+            if (DunckOps.Application.Common.Helpers.PostgresProvisioningErrors.CodeFromProblem(content) is { } code)
+                throw new DunckOps.Domain.Exceptions.BusinessException(
+                    DunckOps.Application.Common.Helpers.PostgresProvisioningErrors.Describe(code)!, code);
             throw new ServiceUnavailableException(
                 $"O Docker Agent respondeu com erro ({(int)response.StatusCode}). {content}",
                 "docker_agent.request_failed");
