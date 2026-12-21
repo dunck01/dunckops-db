@@ -198,7 +198,7 @@ public class DatabaseMetricReader : IDatabaseMetricReader
                         stddev_exec_time
                     FROM pg_stat_statements
                     ORDER BY total_exec_time DESC
-                    LIMIT 50;
+                    LIMIT 300;
                     """;
 
                 await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -236,7 +236,7 @@ public class DatabaseMetricReader : IDatabaseMetricReader
                         stddev_time
                     FROM pg_stat_statements
                     ORDER BY total_time DESC
-                    LIMIT 50;
+                    LIMIT 300;
                     """;
 
                 await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -271,7 +271,12 @@ public class DatabaseMetricReader : IDatabaseMetricReader
             _logger.LogWarning(ex, "Failed to collect pg_stat_statements for database {DatabaseId}.", database.Id);
         }
 
-        return result;
+        // Only the applications' own statements: catalog, backup/WAL and session commands
+        // (DunckOps, WAL-G, drivers) are left out.
+        return result
+            .Where(q => !InternalQueryFilter.IsInternal(q.QueryText))
+            .Take(50)
+            .ToList();
     }
 
     private static string? PostgresConnectionString(DunckOps.Domain.Entities.DatabaseInstance database, string? value)

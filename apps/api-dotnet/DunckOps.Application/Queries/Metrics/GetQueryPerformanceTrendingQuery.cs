@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using DunckOps.Application.Common.Exceptions;
+using DunckOps.Application.Common.Helpers;
 using DunckOps.Application.Common.Security;
 using DunckOps.Application.Interfaces;
 using MediatR;
@@ -89,6 +90,11 @@ public class GetQueryPerformanceTrendingQueryHandler : IRequestHandler<GetQueryP
                         q.CollectedAt >= cutoff)
             .OrderBy(q => q.CollectedAt)
             .ToListAsync(cancellationToken);
+
+        // Snapshots collected before the filter existed may still hold internal statements.
+        snapshots = snapshots
+            .Where(q => !InternalQueryFilter.IsInternal(q.QueryText))
+            .ToList();
 
         if (!snapshots.Any())
         {
