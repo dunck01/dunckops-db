@@ -680,7 +680,7 @@ public class BackgroundJobService : IBackgroundJobService
                         var (clone, cloneResult) = await CreateDockerCloneDatabaseAsync(context, dockerRunner, logPublisher, job, database, default);
 
                         if (job.IsValidation)
-                            await VerifyAndRemoveRestoreCloneAsync(context, dockerRunner, orchestrator, clone, cloneResult, job, logPublisher);
+                            await VerifyAndRemoveRestoreCloneAsync(context, dockerRunner, orchestrator, clone, cloneResult, job, logPublisher, BuildValidationCloneName(database.Name, job.Id));
 
                         if (!job.IsValidation && !ParseBranchRestoreOptions(job.SourceDataDirectory).KeepStandby)
                         {
@@ -821,7 +821,7 @@ public class BackgroundJobService : IBackgroundJobService
                             var (clone, cloneResult) = await CreateDockerCloneDatabaseAsync(context, dockerRunner, logPublisher, job, database, default);
 
                             if (job.IsValidation)
-                                await VerifyAndRemoveRestoreCloneAsync(context, dockerRunner, orchestrator, clone, cloneResult, job, logPublisher);
+                                await VerifyAndRemoveRestoreCloneAsync(context, dockerRunner, orchestrator, clone, cloneResult, job, logPublisher, BuildValidationCloneName(database.Name, job.Id));
 
                             if (!job.IsValidation && !ParseBranchRestoreOptions(job.SourceDataDirectory).KeepStandby)
                             {
@@ -1471,7 +1471,8 @@ public class BackgroundJobService : IBackgroundJobService
 
     private async Task VerifyAndRemoveRestoreCloneAsync(
         IApplicationDbContext context, IDockerAgentRunner dockerRunner, IControlPlaneOrchestrator orchestrator,
-        DatabaseInstance clone, DockerPostgresCloneResult result, RestoreJob job, IJobLogPublisher logPublisher)
+        DatabaseInstance clone, DockerPostgresCloneResult result, RestoreJob job, IJobLogPublisher logPublisher,
+        string cloneStorageFolder)
     {
         try
         {
@@ -1491,6 +1492,36 @@ public class BackgroundJobService : IBackgroundJobService
             {
                 _logger.LogWarning(ex, "Failed to clean up validation clone for restore {RestoreJobId}", job.Id);
             }
+
+            await DeleteValidationCloneStorageAsync(clone, cloneStorageFolder, job, logPublisher);
+        }
+    }
+
+    // The validation clone writes under its own prefix (<storage prefix>/<clone name>), never the
+    // source's; once the clone is gone nothing there is needed, so it is removed with it.
+    private async Task DeleteValidationCloneStorageAsync(
+        DatabaseInstance clone, string cloneStorageFolder, RestoreJob job, IJobLogPublisher logPublisher)
+    {
+        var storage = clone.StorageConfig;
+        if (storage is null || !cloneStorageFolder.Contains("-val-", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var storageService = scope.ServiceProvider.GetRequiredService<IStorageService>();
+            var deleted = await storageService.DeleteDatabaseContentAsync(storage, cloneStorageFolder, default);
+            if (deleted > 0)
+            {
+                await PublishRestoreLogAsync(logPublisher, job.Id, "Info",
+                    $"Arquivos temporários da validação removidos do storage ({deleted}).");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to remove validation clone storage prefix {Prefix} for restore {RestoreJobId}", cloneStorageFolder, job.Id);
         }
     }
 

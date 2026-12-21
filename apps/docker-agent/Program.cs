@@ -3358,6 +3358,18 @@ static string[] BuildPostgresCommand(string? computeProfile, bool isClean, bool 
         };
     }
 
+    if (!archiveEnabled && !keepStandby)
+    {
+        // A restored data directory brings the source's ALTER SYSTEM archive settings in
+        // postgresql.auto.conf; the command line overrides them so the clone uploads nothing.
+        return new[]
+        {
+            "postgres",
+            "-c", "archive_mode=off",
+            "-c", "shared_preload_libraries=pg_stat_statements"
+        };
+    }
+
     return new[]
     {
         "postgres",
