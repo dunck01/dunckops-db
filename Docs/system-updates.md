@@ -20,9 +20,15 @@ and host paths are not accepted by the update endpoint.
   at `https://get.dunckops.com/releases/vX.Y.Z/`, not private GitHub source or
   mutable latest assets. Repository-relative paths are preserved, including
   `infra/scripts/`. Installations need no GitHub credentials.
-- A private pre-update backup captures the control-plane PostgreSQL dump, local
-  backup volume, and `.env`, with SHA-256 verification. Existing secrets remain
-  unchanged; only the release pin is replaced atomically.
+- A private pre-update backup captures the control-plane PostgreSQL dump (SHA-256
+  verified), `.env`, the Compose files, the signed agent approval and the
+  installed release (`VERSION`). The local backup volume is not copied: an update
+  never changes it. Only the newest backup of each of the last two installed
+  releases is kept. Existing secrets remain unchanged; only the release pin is
+  replaced atomically.
+- After a verified update, DunckOps images of older releases are removed; the new
+  and the previous release stay, so a rollback needs no download. Images used by
+  any container are kept.
 - All required images are pulled before restart. Platform image version labels
   are checked before and after restart. PostgreSQL, MinIO, and customer database
   containers are not stopped or recreated by the platform restart.
@@ -85,3 +91,22 @@ and `version.json` are staged in the same distribution commit. Existing root
 installer and `scripts/` publication remains compatible.
 
 This change does not publish a release, alter a VM, or authorize deployment.
+
+## Rollback
+
+`./scripts/rollback.sh` returns to the release installed before the last update
+(or `./scripts/rollback.sh X.Y.Z`, an older release that still has a pre-update
+backup). It compares the control database's EF migration history with the
+backup's:
+
+- Same schema: only api, worker, web and docker-agent change release; nothing
+  recorded after the update is lost.
+- The newer release migrated the control database: the old release cannot run on
+  it. The script stops and explains; with `--restore-control-db` it saves the
+  current control database to `backups/pre-rollback-*`, restores the pre-update
+  dump and starts the old release. Panel records made after the update are lost;
+  customer databases and storage files are not touched. A failed restore puts the
+  saved database and the newer release back.
+
+Customer databases, MinIO and the control-database container are never stopped.
+Remote (SSH) agents keep their release. `--yes` skips the confirmation prompt.
