@@ -83,11 +83,20 @@ public class GetQueryPerformanceTrendingQueryHandler : IRequestHandler<GetQueryP
             _ => DateTime.UtcNow.AddHours(-24)
         };
 
+        // The last collection before the window is the baseline for each query's counters.
+        var baselineAt = await _context.QueryPerformanceSnapshots
+            .AsNoTracking()
+            .Where(q => q.CompanyId == request.CompanyId &&
+                        q.DatabaseInstanceId == request.DatabaseId &&
+                        q.CollectedAt < cutoff)
+            .MaxAsync(q => (DateTime?)q.CollectedAt, cancellationToken);
+        var loadFrom = baselineAt ?? cutoff;
+
         var snapshots = await _context.QueryPerformanceSnapshots
             .AsNoTracking()
             .Where(q => q.CompanyId == request.CompanyId &&
                         q.DatabaseInstanceId == request.DatabaseId &&
-                        q.CollectedAt >= cutoff)
+                        q.CollectedAt >= loadFrom)
             .OrderBy(q => q.CollectedAt)
             .ToListAsync(cancellationToken);
 
@@ -96,103 +105,7 @@ public class GetQueryPerformanceTrendingQueryHandler : IRequestHandler<GetQueryP
             .Where(q => !InternalQueryFilter.IsInternal(q.QueryText))
             .ToList();
 
-        if (!snapshots.Any())
-        {
-            return new QueryPerformanceTrendingResultDto(new List<QueryPerformanceTrendDto>(), true);
-        }
-
-        var topN = Math.Clamp(request.TopN, 1, 50);
-        var querySummary = snapshots
-            .GroupBy(q => q.QueryHash)
-            .Select(g =>
-            {
-                var ordered = g.OrderBy(q => q.CollectedAt).ToList();
-                return new
-                {
-                    QueryHash = g.Key,
-                    QueryText = ordered.Last().QueryText,
-                    TotalCalls = CalculateCounterDelta(ordered.Select(q => q.Calls)),
-                    TotalTimeMs = CalculateCounterDelta(ordered.Select(q => q.TotalTimeMs)),
-                    AverageMeanTimeMs = ordered.Average(q => q.MeanTimeMs),
-                    MaxTimeMs = ordered.Max(q => q.MaxTimeMs),
-                    MinTimeMs = ordered.Min(q => q.MinTimeMs),
-                    TotalRows = CalculateCounterDelta(ordered.Select(q => q.Rows)),
-                    SharedBlksHit = CalculateCounterDelta(ordered.Select(q => q.SharedBlksHit)),
-                    SharedBlksRead = CalculateCounterDelta(ordered.Select(q => q.SharedBlksRead))
-                };
-            })
-            .OrderByDescending(x => x.TotalTimeMs)
-            .Take(topN)
-            .ToList();
-
-        var trends = new List<QueryPerformanceTrendDto>();
-
-        foreach (var summary in querySummary)
-        {
-            var querySnapshots = snapshots
-                .Where(q => q.QueryHash == summary.QueryHash)
-                .OrderBy(q => q.CollectedAt)
-                .ToList();
-
-            long? previousCalls = null;
-            var historyPoints = querySnapshots
-                .Select(q =>
-                {
-                    var calls = previousCalls.HasValue && q.Calls >= previousCalls.Value
-                        ? q.Calls - previousCalls.Value
-                        : q.Calls;
-                    previousCalls = q.Calls;
-                    return new QueryPerformanceHistoryPointDto(q.CollectedAt, q.MeanTimeMs, calls);
-                })
-                .ToList();
-
-            trends.Add(new QueryPerformanceTrendDto(
-                summary.QueryHash,
-                summary.QueryText,
-                summary.TotalCalls,
-                summary.TotalTimeMs,
-                summary.AverageMeanTimeMs,
-                summary.MaxTimeMs,
-                summary.MinTimeMs,
-                summary.TotalRows,
-                summary.SharedBlksHit,
-                summary.SharedBlksRead,
-                historyPoints
-            ));
-        }
-
+        var trends = QueryPerformanceAggregator.Aggregate(snapshots, cutoff, request.TopN);
         return new QueryPerformanceTrendingResultDto(trends, true);
-    }
-
-    private static long CalculateCounterDelta(IEnumerable<long> values)
-    {
-        long? previous = null;
-        long total = 0;
-
-        foreach (var value in values)
-        {
-            total += previous.HasValue && value >= previous.Value
-                ? value - previous.Value
-                : value;
-            previous = value;
-        }
-
-        return total;
-    }
-
-    private static double CalculateCounterDelta(IEnumerable<double> values)
-    {
-        double? previous = null;
-        double total = 0;
-
-        foreach (var value in values)
-        {
-            total += previous.HasValue && value >= previous.Value
-                ? value - previous.Value
-                : value;
-            previous = value;
-        }
-
-        return total;
     }
 }

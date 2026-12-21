@@ -147,7 +147,7 @@ export function QueryPerformanceTab({ databaseId }: QueryPerformanceTabProps) {
             <Card>
               <CardHeader className="pb-3 border-b border-white/5">
                 <CardTitle className="flex items-center gap-2 text-sm text-slate-400">
-                  <Database className="h-4 w-4 text-primary-400" />{t("Queries com Maior Impacto (Tempo Total Acumulado)")}</CardTitle>
+                  <Database className="h-4 w-4 text-primary-400" />{t("Queries com Maior Impacto (Tempo Total no Período)")}</CardTitle>
               </CardHeader>
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
@@ -216,7 +216,7 @@ export function QueryPerformanceTab({ databaseId }: QueryPerformanceTabProps) {
               <>
                 <Card>
                   <CardHeader className="pb-3 border-b border-white/5">
-                    <CardTitle className="text-sm font-semibold text-slate-200">{t("Métricas Acumuladas da Query")}</CardTitle>
+                    <CardTitle className="text-sm font-semibold text-slate-200">{t("Métricas da Query no Período")}</CardTitle>
                   </CardHeader>
                   <CardContent className="pt-4 grid grid-cols-2 gap-4">
                     <div className="bg-white/[0.02] p-3 rounded-lg border border-white/5">
@@ -227,6 +227,7 @@ export function QueryPerformanceTab({ databaseId }: QueryPerformanceTabProps) {
                       <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">{t("Mínimo / Máximo")}</p>
                       <p className="text-xs font-semibold text-slate-200 mt-2 font-mono">Min: {formatNumber(selectedQuery.minTimeMs, 1)}ms</p>
                       <p className="text-xs font-semibold text-slate-200 font-mono">Max: {formatNumber(selectedQuery.maxTimeMs, 1)}ms</p>
+                      <p className="text-[10px] text-slate-500 mt-1">{t("Desde o último reset das estatísticas")}</p>
                     </div>
                     <div className="bg-white/[0.02] p-3 rounded-lg border border-white/5 col-span-2">
                       <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">{t("Leituras / Buffer Cache")}</p>
