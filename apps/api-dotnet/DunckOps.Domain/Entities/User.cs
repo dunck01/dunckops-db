@@ -31,6 +31,13 @@ public class User : Entity
         MarkAsUpdated();
     }
 
+    public void PromoteToSystemAdmin()
+    {
+        if (SystemRole == Enums.SystemRole.SystemAdmin) return;
+        SystemRole = Enums.SystemRole.SystemAdmin;
+        MarkAsUpdated();
+    }
+
     public void UpdateName(string newName)
     {
         Name = newName;

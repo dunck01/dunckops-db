@@ -11,7 +11,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DunckOps.Application.Commands.Auth;
 
-public record RegisterCommand(string CompanyName, string AdminName, string AdminEmail, string AdminPassword, string? Phone = null) : IRequest<AuthResultDto>;
+// SystemRole: the installation's first owner (setup) is also the server administrator, who sees the server's own
+// containers and services outside DunckOps; owners of any other organization stay Customer.
+public record RegisterCommand(string CompanyName, string AdminName, string AdminEmail, string AdminPassword, string? Phone = null,
+    DunckOps.Domain.Enums.SystemRole SystemRole = DunckOps.Domain.Enums.SystemRole.Customer) : IRequest<AuthResultDto>;
 
 public record AuthResultDto(
     string? AccessToken, 
@@ -72,7 +75,8 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, AuthResul
         var user = User.Create(
             name: request.AdminName,
             email: email,
-            passwordHash: _passwordHasher.HashPassword(request.AdminPassword)
+            passwordHash: _passwordHasher.HashPassword(request.AdminPassword),
+            systemRole: request.SystemRole
         );
 
         var member = new CompanyMember

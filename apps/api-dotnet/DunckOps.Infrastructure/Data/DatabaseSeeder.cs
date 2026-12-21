@@ -29,6 +29,7 @@ public static class DatabaseSeeder
             }
 
             await SeedSystemAdminAsync(context, passwordHasher, configuration, logger);
+            await EnsureInstallationOwnerIsServerAdminAsync(context, logger);
             await EncryptExistingSecretsAsync(context, encryptionService, configuration, logger);
 
             await context.SaveChangesAsync();
@@ -88,6 +89,25 @@ public static class DatabaseSeeder
         await context.CompanyMembers.AddAsync(adminMember);
 
         logger.LogInformation("SystemAdmin seeded successfully.");
+    }
+
+    // Installations created before the setup owner became the server administrator: when nobody is, the first owner of
+    // the oldest organization (the one created at /setup) is promoted, so it sees the server's containers again.
+    // Owners of other organizations are never promoted.
+    private static async Task EnsureInstallationOwnerIsServerAdminAsync(ApplicationDbContext context, ILogger logger)
+    {
+        if (await context.Users.AnyAsync(u => u.SystemRole == SystemRole.SystemAdmin)) return;
+        var ownerId = await context.CompanyMembers.AsNoTracking()
+            .Where(m => m.Role == CompanyRole.Owner)
+            .Join(context.Companies.AsNoTracking(), m => m.CompanyId, c => c.Id, (m, c) => new { m.UserId, CompanyCreated = c.CreatedAt, MemberCreated = m.CreatedAt })
+            .OrderBy(x => x.CompanyCreated).ThenBy(x => x.MemberCreated)
+            .Select(x => (Guid?)x.UserId)
+            .FirstOrDefaultAsync();
+        if (ownerId is null) return;
+        var owner = await context.Users.SingleOrDefaultAsync(u => u.Id == ownerId.Value && u.Status == UserStatus.Active);
+        if (owner is null) return;
+        owner.PromoteToSystemAdmin();
+        logger.LogInformation("Installation owner {UserId} promoted to server administrator.", owner.Id);
     }
 
     private static bool IsProduction(Microsoft.Extensions.Configuration.IConfiguration configuration)

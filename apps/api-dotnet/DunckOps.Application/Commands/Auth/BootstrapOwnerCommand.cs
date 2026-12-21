@@ -7,6 +7,7 @@ using Microsoft.Extensions.Configuration;
 namespace DunckOps.Application.Commands.Auth;
 
 // Creates the first owner of a fresh installation. Open to the first visitor unless the operator set DUNCKOPS_SETUP_TOKEN.
+// That owner installed the server, so it is also its administrator (sees containers and services outside DunckOps).
 public sealed record BootstrapOwnerCommand(
     string CompanyName, string AdminName, string AdminEmail, string AdminPassword,
     string? Phone = null, string? SetupToken = null) : IRequest<AuthResultDto>;
@@ -31,7 +32,7 @@ public sealed class BootstrapOwnerCommandHandler(
             ? DunckOps.Application.Common.Helpers.LocalizedText.Select("Minha organização", "My organization")
             : request.CompanyName.Trim();
         var result = await mediator.Send(new RegisterCommand(companyName, request.AdminName,
-            request.AdminEmail, request.AdminPassword, request.Phone), cancellationToken);
+            request.AdminEmail, request.AdminPassword, request.Phone, DunckOps.Domain.Enums.SystemRole.SystemAdmin), cancellationToken);
         await provisioning.CommitAsync(cancellationToken);
         return result;
     }
