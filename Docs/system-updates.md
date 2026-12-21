@@ -110,3 +110,11 @@ backup's:
 
 Customer databases, MinIO and the control-database container are never stopped.
 Remote (SSH) agents keep their release. `--yes` skips the confirmation prompt.
+
+The panel offers the same rollback to the owner (version menu in the header,
+"Return to release X") when the previous release's images are on the server. The
+Agent starts the updater container in rollback mode, which runs the
+installation's own `scripts/rollback.sh --yes`. Exit code 2 becomes state
+`blocked` (`rollback_needs_control_db_restore`): the panel explains the loss and a
+second, typed confirmation runs it with `--restore-control-db`. Exit code 3
+becomes `aborted` (`rollback_not_changed`: stopped before changing anything).

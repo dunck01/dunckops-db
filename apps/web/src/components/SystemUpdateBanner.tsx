@@ -1,6 +1,6 @@
 import { t } from '../lib/i18n';
 import { AlertCircle, ArrowUpCircle, Loader2 } from 'lucide-react';
-import { isVersionGreater, useTriggerUpdate, useUpdateStatus } from '../hooks/useSystemUpdate';
+import { FINISHED_OPERATION_STATES, operationTargetReached, useTriggerUpdate, useUpdateStatus } from '../hooks/useSystemUpdate';
 import { usePermissions } from '../hooks/usePermissions';
 import { useConfirmDialog } from './ui/ConfirmDialog';
 import { useToast } from '../contexts/ToastContext';
@@ -15,9 +15,10 @@ export function SystemUpdateBanner() {
   const { error: toastError, info: toastInfo } = useToast();
   const operation = data?.operation;
   const pendingId = sessionStorage.getItem('system-update-operation');
-  const targetSurpassed = Boolean(operation?.targetVersion && data?.currentVersion && !isVersionGreater(operation.targetVersion, data.currentVersion));
-  const active = !targetSurpassed && (triggerUpdate.isPending || (!!operation && !['completed', 'failed', 'completion_unknown'].includes(operation.state)));
+  const targetSurpassed = operationTargetReached(operation, data?.currentVersion);
+  const active = !targetSurpassed && (triggerUpdate.isPending || (!!operation && !FINISHED_OPERATION_STATES.includes(operation.state)));
   const failed = !targetSurpassed && (operation?.state === 'failed' || operation?.state === 'completion_unknown');
+  const isRollback = operation?.kind === 'rollback';
 
   if (!canManageSettings || !data || (!data.updateAvailable && !active && !failed && !pendingId)) {
     return null;
@@ -46,12 +47,12 @@ export function SystemUpdateBanner() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 text-primary-100">
           <AlertCircle className="h-5 w-5 text-primary-400" />
-          <p className="text-sm font-medium">{failed ? t('Atualização não concluída:') : t("Nova versão disponível:")} <span className="font-bold text-white">{active || failed ? operation?.targetVersion ?? data.latestVersion : data.latestVersion}</span>
+          <p className="text-sm font-medium">{isRollback ? (failed ? t('Rollback não concluído:') : t('Voltando para a versão:')) : failed ? t('Atualização não concluída:') : t("Nova versão disponível:")} <span className="font-bold text-white">{active || failed ? operation?.targetVersion ?? data.latestVersion : data.latestVersion}</span>
             <span className="hidden sm:inline"> {t("(Atual:")} {data.currentVersion})</span>
             <span className="block text-xs mt-1" role="status">
               {failed ? t('Atualizacao falhou ou foi interrompida. Verifique o backup e a instalacao antes de tentar novamente.') :
                 active || pendingId ? (isError || !data.operationStatusAvailable ? t('Aguardando reconexão. Conclusão ainda não confirmada.') :
-                  `${t('Atualização em andamento:')} ${operation?.state ?? 'queued'}`) : ''}
+                  `${isRollback ? t('Rollback em andamento:') : t('Atualização em andamento:')} ${operation?.state ?? 'queued'}`) : ''}
             </span>
           </p>
         </div>
@@ -65,7 +66,7 @@ export function SystemUpdateBanner() {
           ) : (
             <ArrowUpCircle className="h-4 w-4" />
           )}
-          {active || pendingId ? t("Atualizando...") : t("Atualizar Agora")}
+          {active || pendingId ? (isRollback ? t("Voltando...") : t("Atualizando...")) : t("Atualizar Agora")}
         </button>
       </div>
       {dialog}

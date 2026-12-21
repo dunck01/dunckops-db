@@ -12,8 +12,9 @@ using DunckOps.Application.Common.Helpers;
 
 namespace DunckOps.Application.Queries.ControlPlane;
 
+// RollbackVersion: the previous release kept on the server, offered as "return to version X" (null when none).
 public record UpdateStatusDto(bool UpdateAvailable, string CurrentVersion, string LatestVersion, string? ReleaseNotes,
-    SystemUpdateOperationDto? Operation, bool OperationStatusAvailable);
+    SystemUpdateOperationDto? Operation, bool OperationStatusAvailable, string? RollbackVersion = null);
 
 public record GetUpdateStatusQuery(Guid CompanyId, Guid UserId) : IRequest<UpdateStatusDto>;
 
@@ -83,16 +84,31 @@ public class GetUpdateStatusQueryHandler : IRequestHandler<GetUpdateStatusQuery,
                 var comparableCurrent = NormalizeVersion(currentVersion);
                 var comparableTarget = NormalizeVersion(operation.TargetVersion);
 
+                // An operation is hidden once the running release reached its target: an update when the release is at
+                // least the target, a rollback when it is at most the target (finished: the older release is running).
                 if (Version.TryParse(comparableCurrent, out var curr) &&
                     Version.TryParse(comparableTarget, out var target) &&
-                    curr >= target)
+                    (operation.Kind == "rollback" ? curr <= target : curr >= target))
                 {
                     operation = null;
                 }
             }
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested) { operationStatusAvailable = false; }
-        return new UpdateStatusDto(updateAvailable, currentVersion, latestVersion, releaseNotes, operation, operationStatusAvailable);
+
+        string? rollbackVersion = null;
+        try
+        {
+            var candidate = await _agent.GetRollbackTargetAsync(cancellationToken);
+            if (candidate != null && Version.TryParse(candidate, out var older) &&
+                Version.TryParse(NormalizeVersion(currentVersion), out var running) && older < running)
+                rollbackVersion = candidate;
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogDebug(ex, "Rollback target unavailable");
+        }
+        return new UpdateStatusDto(updateAvailable, currentVersion, latestVersion, releaseNotes, operation, operationStatusAvailable, rollbackVersion);
     }
 
     private static string NormalizeVersion(string version)

@@ -16,7 +16,8 @@ public record DockerContainerDto(
 );
 
 public record PostgresRuntimeVersionDto(int Major, bool IsLatest, bool IsAvailableLocally);
-public record SystemUpdateOperationDto(string OperationId, string TargetVersion, string State, string Code);
+// Kind: "update" or "rollback"; null from agents that predate rollback (update).
+public record SystemUpdateOperationDto(string OperationId, string TargetVersion, string State, string Code, string? Kind = null);
 
 public sealed record DockerPublishedEndpoint(string BindAddress, int Port);
 public sealed record DockerPublicAccessState(bool Enabled, int? PublicPort, string? Allow, bool Running);
@@ -44,6 +45,10 @@ public interface IDockerAgentRunner
     Task<RunnerResult> ExecInContainerAsync(string containerName, string[] command, string? user = null, CancellationToken cancellationToken = default);
     Task<SystemUpdateOperationDto> TriggerSystemUpdateAsync(string targetVersion, CancellationToken cancellationToken);
     Task<SystemUpdateOperationDto?> GetSystemUpdateOperationAsync(CancellationToken cancellationToken);
+    // The release a rollback would return to (previous release images kept on the server), or null.
+    Task<string?> GetRollbackTargetAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+    Task<SystemUpdateOperationDto> TriggerSystemRollbackAsync(string targetVersion, bool restoreControlDb, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
     Task<HostMetricSnapshotDto?> GetHostMetricsAsync(CancellationToken cancellationToken);
     Task<DockerEngineContainerResult> CreateEngineContainerAsync(DockerEngineContainerRequest request, CancellationToken cancellationToken);
     Task CleanupEngineContainerAsync(DockerEngineContainerResult result, Guid companyId, CancellationToken cancellationToken)

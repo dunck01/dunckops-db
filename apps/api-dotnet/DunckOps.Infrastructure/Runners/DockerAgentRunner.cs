@@ -573,6 +573,38 @@ public partial class DockerAgentRunner : IDockerAgentRunner
         }
     }
 
+    public async Task<SystemUpdateOperationDto> TriggerSystemRollbackAsync(string targetVersion, bool restoreControlDb, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var response = await _httpClient.PostAsJsonAsync("/api/system/rollback", new { targetVersion, restoreControlDb }, cancellationToken);
+            if (response.StatusCode == System.Net.HttpStatusCode.Conflict)
+                throw new ConflictException(LocalizedText.Select("Há uma atualização ou rollback em andamento, ou a versão escolhida não é anterior à instalada. Verifique o status e tente de novo.", "An update or rollback is in progress, or the chosen release is not older than the installed one. Check the status and try again."), "system.rollback_conflict");
+            await EnsureSuccessOrThrowAsync(response);
+            return await response.Content.ReadFromJsonAsync<SystemUpdateOperationDto>(cancellationToken: cancellationToken)
+                ?? throw new InvalidOperationException("Docker Agent did not acknowledge the rollback operation.");
+        }
+        catch (Exception ex) when (IsDockerAgentConnectivityError(ex, cancellationToken))
+        {
+            _logger.LogWarning(ex, "Docker Agent is unavailable while triggering system rollback");
+            throw DockerAgentUnavailable(ex);
+        }
+    }
+
+    public async Task<string?> GetRollbackTargetAsync(CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        using var response = await _httpClient.GetAsync("/api/system/rollback-target", timeout.Token);
+        // Agents older than the panel rollback do not know this route.
+        if (response.StatusCode is System.Net.HttpStatusCode.NoContent or System.Net.HttpStatusCode.NotFound) return null;
+        await EnsureSuccessOrThrowAsync(response);
+        var body = await response.Content.ReadFromJsonAsync<RollbackTarget>(cancellationToken: timeout.Token);
+        return body?.Version is { } version && System.Text.RegularExpressions.Regex.IsMatch(version, @"\A[0-9]+\.[0-9]+\.[0-9]+\z") ? version : null;
+    }
+
+    private sealed record RollbackTarget(string? Version);
+
     public async Task<SystemUpdateOperationDto?> GetSystemUpdateOperationAsync(CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

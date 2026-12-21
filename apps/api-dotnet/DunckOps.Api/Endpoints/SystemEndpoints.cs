@@ -12,6 +12,7 @@ namespace DunckOps.Api.Endpoints;
 public class SystemEndpoints : IEndpoint
 {
     public record UpdateRequest(string TargetVersion);
+    public record RollbackRequest(string TargetVersion, bool RestoreControlDb);
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/system").WithTags("System").RequireAuthorization();
@@ -44,6 +45,17 @@ public class SystemEndpoints : IEndpoint
             var userId = EndpointClaims.GetUserId(context);
 
             var command = new TriggerSystemUpdateCommand(companyId, userId, request.TargetVersion);
+            var result = await mediator.Send(command, context.RequestAborted);
+
+            return Results.Accepted(value: result);
+        }).RequireRateLimiting("sensitive");
+
+        group.MapPost("/rollback", async (RollbackRequest request, IMediator mediator, HttpContext context) =>
+        {
+            var companyId = EndpointClaims.GetCompanyId(context);
+            var userId = EndpointClaims.GetUserId(context);
+
+            var command = new TriggerSystemRollbackCommand(companyId, userId, request.TargetVersion, request.RestoreControlDb);
             var result = await mediator.Send(command, context.RequestAborted);
 
             return Results.Accepted(value: result);

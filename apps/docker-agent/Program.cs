@@ -890,6 +890,17 @@ app.MapGet("/api/system/metrics", async () =>
 
 app.MapPost("/api/system/update", (SystemUpdates.Request request, SystemUpdates updates, CancellationToken ct) =>
     updates.StartAsync(request, ct));
+app.MapPost("/api/system/rollback", (SystemUpdates.RollbackRequest request, SystemUpdates updates, CancellationToken ct) =>
+    updates.StartRollbackAsync(request, ct));
+app.MapGet("/api/system/rollback-target", async (SystemUpdates updates, CancellationToken ct) =>
+{
+    try
+    {
+        var version = await updates.GetRollbackTargetAsync(ct);
+        return version is null ? Results.NoContent() : Results.Ok(new { version });
+    }
+    catch (Exception) when (!ct.IsCancellationRequested) { return Results.NoContent(); }
+});
 app.MapGet("/api/system/update-status", async (SystemUpdates updates, CancellationToken ct) =>
 {
     var operation = await updates.GetAsync(ct);

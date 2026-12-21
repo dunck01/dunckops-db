@@ -23,6 +23,17 @@ export function isVersionGreater(v1?: string, v2?: string): boolean {
   return false;
 }
 
+// States after which the updater does nothing more (blocked: a rollback waits for the control-database decision).
+export const FINISHED_OPERATION_STATES = ['completed', 'failed', 'completion_unknown', 'blocked', 'aborted'];
+
+// The running release reached the operation's target: at least it for an update, at most it for a rollback.
+export function operationTargetReached(operation?: SystemUpdateOperation | null, current?: string): boolean {
+  if (!operation?.targetVersion || !current) return false;
+  return operation.kind === 'rollback'
+    ? !isVersionGreater(current, operation.targetVersion)
+    : !isVersionGreater(operation.targetVersion, current);
+}
+
 export function useSystemVersion(enabled = true) {
   return useQuery({
     queryKey: ['system-version'],
@@ -45,7 +56,7 @@ export function useUpdateStatus(enabled = true) {
     enabled,
     refetchInterval: (query) => query.state.status === 'error' || query.state.data?.operationStatusAvailable === false ||
       !!sessionStorage.getItem('system-update-operation') || (query.state.data?.operation &&
-      !['completed', 'failed', 'completion_unknown'].includes(query.state.data.operation.state))
+      !FINISHED_OPERATION_STATES.includes(query.state.data.operation.state))
       ? 5000 : 1000 * 60 * 60 * 6,
     refetchIntervalInBackground: true,
   });
@@ -57,27 +68,59 @@ export function useUpdateStatus(enabled = true) {
     if (!operation) {
       // The API hides the operation once the running version reached its target: that is the completion signal.
       const target = sessionStorage.getItem('system-update-target');
+      const rollback = sessionStorage.getItem('system-update-kind') === 'rollback';
       const current = query.data?.currentVersion;
       // Tabs from older builds stored no target: no pending update then means it finished.
-      if (query.data?.operationStatusAvailable && (target ? !!current && !isVersionGreater(target, current) : !query.data.updateAvailable)) {
-        sessionStorage.removeItem('system-update-operation');
-        sessionStorage.removeItem('system-update-target');
+      const reached = target
+        ? !!current && (rollback ? !isVersionGreater(current, target) : !isVersionGreater(target, current))
+        : !query.data?.updateAvailable;
+      if (query.data?.operationStatusAvailable && reached) {
+        clearPendingOperation();
         window.location.reload();
       }
       return;
     }
     if (pendingId !== operation.operationId) {
-      sessionStorage.removeItem('system-update-operation');
+      clearPendingOperation();
       return;
     }
-    if (operation.state === 'failed' || operation.state === 'completion_unknown') {
-      sessionStorage.removeItem('system-update-operation');
+    if (['failed', 'completion_unknown', 'blocked', 'aborted'].includes(operation.state)) {
+      clearPendingOperation();
     } else if (operation.state === 'completed' && query.data?.currentVersion === operation.targetVersion) {
-      sessionStorage.removeItem('system-update-operation');
+      clearPendingOperation();
       window.location.reload();
     }
   }, [query.data, enabled]);
   return query;
+}
+
+function clearPendingOperation() {
+  sessionStorage.removeItem('system-update-operation');
+  sessionStorage.removeItem('system-update-target');
+  sessionStorage.removeItem('system-update-kind');
+}
+
+function rememberPendingOperation(operation: SystemUpdateOperation, kind: 'update' | 'rollback') {
+  sessionStorage.setItem('system-update-operation', operation.operationId);
+  sessionStorage.setItem('system-update-target', operation.targetVersion);
+  sessionStorage.setItem('system-update-kind', kind);
+}
+
+export function useTriggerRollback() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ targetVersion, restoreControlDb }: { targetVersion: string; restoreControlDb: boolean }) => {
+      const { data } = await api.post<SystemUpdateOperation>('/system/rollback', { targetVersion, restoreControlDb });
+      return data;
+    },
+    onSuccess: (operation) => {
+      rememberPendingOperation(operation, 'rollback');
+      client.setQueryData<UpdateStatusDto>(['system-update-status'], (previous) =>
+        previous ? { ...previous, operation: { ...operation, kind: 'rollback' } } : previous);
+      return client.invalidateQueries({ queryKey: ['system-update-status'] });
+    },
+    onError: () => client.invalidateQueries({ queryKey: ['system-update-status'] }),
+  });
 }
 
 export function useTriggerUpdate() {
@@ -88,8 +131,7 @@ export function useTriggerUpdate() {
       return data;
     },
     onSuccess: (operation) => {
-      sessionStorage.setItem('system-update-operation', operation.operationId);
-      sessionStorage.setItem('system-update-target', operation.targetVersion);
+      rememberPendingOperation(operation, 'update');
       client.setQueryData<UpdateStatusDto>(['system-update-status'], (previous) =>
         previous ? { ...previous, operation } : previous);
       return client.invalidateQueries({ queryKey: ['system-update-status'] });

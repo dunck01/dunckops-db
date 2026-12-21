@@ -2,10 +2,10 @@ import { t } from '../lib/i18n';
 import { formatAlertType } from '../lib/alertMessage';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowUpCircle, Bell, ExternalLink, Heart, Loader2, LogOut, Star } from 'lucide-react';
+import { ArrowUpCircle, Bell, ExternalLink, Heart, Loader2, LogOut, RotateCcw, Star } from 'lucide-react';
 import { useAcknowledgeAlert, useAlerts } from '../hooks/useOperational';
 import { useLogout, useMe } from '../hooks/useAuth';
-import { isVersionGreater, useSystemVersion, useTriggerUpdate, useUpdateStatus } from '../hooks/useSystemUpdate';
+import { FINISHED_OPERATION_STATES, operationTargetReached, useSystemVersion, useTriggerRollback, useTriggerUpdate, useUpdateStatus } from '../hooks/useSystemUpdate';
 import { usePermissions } from '../hooks/usePermissions';
 import { useConfirmDialog } from './ui/ConfirmDialog';
 import { useToast } from '../contexts/ToastContext';
@@ -36,6 +36,8 @@ export function Header() {
   const { data: versionData } = useSystemVersion(Boolean(me?.user));
   const { data: updateStatus } = useUpdateStatus(canManageSettings);
   const triggerUpdate = useTriggerUpdate();
+  const triggerRollback = useTriggerRollback();
+  const isOwner = me?.member?.role === 'owner';
   const { confirm, dialog } = useConfirmDialog();
   const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
   const { data } = useAlerts({ status: 'pending' });
@@ -46,9 +48,14 @@ export function Header() {
   const supportLinks = versionData?.supportLinks === true;
   const currentVersionLabel = getDisplayVersion(versionData?.version);
   const updateOperation = updateStatus?.operation;
-  const targetSurpassed = Boolean(updateOperation?.targetVersion && (updateStatus?.currentVersion || versionData?.version) && !isVersionGreater(updateOperation.targetVersion, updateStatus?.currentVersion || versionData?.version));
-  const updateActive = !targetSurpassed && (triggerUpdate.isPending || (!!updateOperation && !['completed', 'failed', 'completion_unknown'].includes(updateOperation.state)));
+  const targetSurpassed = operationTargetReached(updateOperation, updateStatus?.currentVersion || versionData?.version);
+  const updateActive = !targetSurpassed && (triggerUpdate.isPending || triggerRollback.isPending ||
+    (!!updateOperation && !FINISHED_OPERATION_STATES.includes(updateOperation.state)));
   const updateFailed = !targetSurpassed && (updateOperation?.state === 'failed' || updateOperation?.state === 'completion_unknown');
+  const isRollback = triggerRollback.isPending || updateOperation?.kind === 'rollback';
+  const rollbackBlocked = !targetSurpassed && updateOperation?.kind === 'rollback' && updateOperation.state === 'blocked';
+  const rollbackAborted = !targetSurpassed && updateOperation?.kind === 'rollback' && updateOperation.state === 'aborted';
+  const rollbackVersion = updateStatus?.rollbackVersion;
 
 
   const handleLogout = async () => {
@@ -75,6 +82,33 @@ export function Header() {
       toastInfo(t("Atualização aceita"), t("Backup e pull precedem o reinício. A página só será recarregada quando a nova versão for confirmada."));
     } catch (error: unknown) {
       toastError(t("Erro ao iniciar atualização"), getApiErrorMessage(error));
+    }
+  };
+
+  // Return to the previous release kept on the server. A rollback that would need the control database restored
+  // stops first (blocked) and asks again, explaining what is lost.
+  const handleRollback = async (restoreControlDb: boolean) => {
+    const target = restoreControlDb ? updateOperation?.targetVersion : rollbackVersion;
+    if (!isOwner || !target || updateActive || !updateStatus?.operationStatusAvailable) return;
+    const confirmed = await confirm(restoreControlDb ? {
+      title: t("Voltar restaurando o banco de controle"),
+      description: t("O banco de controle do DunckOps volta ao backup feito antes da atualização. Tudo o que foi registrado no painel depois disso (backups, execuções, configurações e usuários) se perde. Os bancos de dados e os arquivos de backup no storage não são tocados. Uma cópia do estado atual é salva no servidor antes."),
+      confirmLabel: t("Voltar para a versão {{v0}}", { v0: target }),
+      variant: 'danger',
+      confirmText: target,
+    } : {
+      title: t("Voltar para a versão {{v0}}", { v0: target }),
+      description: t("A plataforma volta para a versão {{v0}} e reinicia (API, worker, painel e agente). Os bancos de dados continuam rodando. Se a versão atual tiver mudado a estrutura do banco de controle, nada é alterado e você decide no passo seguinte.", { v0: target }),
+      confirmLabel: t("Voltar agora"),
+      variant: 'warning',
+      confirmText: target,
+    });
+    if (!confirmed) return;
+    try {
+      await triggerRollback.mutateAsync({ targetVersion: target, restoreControlDb });
+      toastInfo(t("Rollback iniciado"), t("A página será recarregada quando a versão {{v0}} estiver rodando.", { v0: target }));
+    } catch (error: unknown) {
+      toastError(t("Erro ao iniciar o rollback"), getApiErrorMessage(error));
     }
   };
 
@@ -125,7 +159,7 @@ export function Header() {
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="text-sm font-semibold text-primary-100">
-                          {!updateStatus?.operationStatusAvailable ? t('Status de atualização indisponível') : updateActive ? t('Atualização em andamento') : updateFailed ? t('Atualização não concluída') : updateStatus?.updateAvailable ? t("Nova versão disponível") : t("Plataforma atualizada")}
+                          {!updateStatus?.operationStatusAvailable ? t('Status de atualização indisponível') : updateActive ? (isRollback ? t('Voltando para a versão anterior') : t('Atualização em andamento')) : updateFailed ? (isRollback ? t('Rollback não concluído') : t('Atualização não concluída')) : updateStatus?.updateAvailable ? t("Nova versão disponível") : t("Plataforma atualizada")}
                         </p>
                         <p className="mt-1 text-xs leading-relaxed text-primary-100/75">
                           {updateOperation && !targetSurpassed ? `${updateOperation.state}: ${updateOperation.code}` : updateStatus?.updateAvailable
@@ -161,6 +195,28 @@ export function Header() {
                         className="rounded-sm border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
                       >{t("Fechar")}</button>
                     </div>
+
+                    {isOwner && rollbackBlocked && (
+                      <div className="mt-3 space-y-2 rounded-sm border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs leading-relaxed text-amber-100">
+                        <p>{t("A versão {{v0}} mudou a estrutura do banco de controle. Para voltar para a {{v1}}, o banco de controle precisa retornar ao backup feito antes da atualização, e o que foi registrado depois se perde. Nada foi alterado até agora.", { v0: updateStatus?.currentVersion, v1: updateOperation?.targetVersion })}</p>
+                        <button type="button" onClick={() => handleRollback(true)} disabled={updateActive}
+                          className="inline-flex items-center gap-1.5 rounded-sm border border-amber-400/40 px-2.5 py-1.5 font-semibold text-amber-100 hover:bg-amber-500/20 disabled:opacity-50">
+                          <RotateCcw className="h-3.5 w-3.5" />{t("Voltar restaurando o banco de controle")}
+                        </button>
+                      </div>
+                    )}
+                    {isOwner && rollbackAborted && (
+                      <p className="mt-3 rounded-sm border border-white/10 bg-white/[0.03] p-2.5 text-xs leading-relaxed text-slate-300">
+                        {t("O rollback parou antes de alterar qualquer coisa: a instalação continua como estava. Confira se há backup de pré-atualização da versão anterior em /opt/dunckops/backups.")}
+                      </p>
+                    )}
+                    {isOwner && rollbackVersion && !updateActive && !rollbackBlocked && (
+                      <button type="button" onClick={() => handleRollback(false)}
+                        disabled={!updateStatus?.operationStatusAvailable || !!sessionStorage.getItem('system-update-operation')}
+                        className="mt-3 inline-flex items-center gap-1.5 text-xs text-slate-400 transition-colors hover:text-white disabled:opacity-50">
+                        <RotateCcw className="h-3.5 w-3.5" />{t("Voltar para a versão {{v0}}", { v0: rollbackVersion })}
+                      </button>
+                    )}
                   </div>
                 )}
 

@@ -12,8 +12,11 @@ internal sealed class SystemUpdates(IDockerClient docker)
     private const string Root = "/opt/dunckops";
     private const string OwnerLabel = "dunckops.platform-updater";
     private readonly SemaphoreSlim gate = new(1, 1);
+    private const string KindLabel = "dunckops.update.kind";
     internal record Request(string TargetVersion);
-    internal record Status(string OperationId, string TargetVersion, string State, string Code);
+    internal record RollbackRequest(string TargetVersion, bool RestoreControlDb);
+    // Kind: "update" or "rollback" (older updater containers carry no kind label: update).
+    internal record Status(string OperationId, string TargetVersion, string State, string Code, string Kind = "update");
     private record Release(string Version);
 
     public async Task<IResult> StartAsync(Request request, CancellationToken ct)
@@ -37,61 +40,10 @@ internal sealed class SystemUpdates(IDockerClient docker)
             if (release?.Version != request.TargetVersion)
                 return Results.Conflict(new { code = "target_not_latest_approved_release" });
 
-            ContainerInspectResponse? agent = null;
-            foreach (var name in new[] { "dunckops-api", "dunckops-worker", "dunckops-web", "dunckops-docker-agent" })
-            {
-                var container = await docker.Containers.InspectContainerAsync(name, ct);
-                var labels = new Dictionary<string, string>(container.Config.Labels);
-                if (!container.State.Running || labels.GetValueOrDefault("dunckops.managed") != "true" ||
-                    labels.GetValueOrDefault("com.docker.compose.project") != "dunckops-platform" ||
-                    labels.GetValueOrDefault("com.docker.compose.project.working_dir") != Root ||
-                    labels.GetValueOrDefault("com.docker.compose.project.config_files") !=
-                        $"{Root}/docker-compose.prod.yml,{Root}/docker-compose.docker-ops.prod.yml")
-                    return Results.Conflict(new { code = "unsupported_installation_metadata" });
-                var image = await docker.Images.InspectImageAsync(container.Image, ct);
-                if (!System.Version.TryParse(new Dictionary<string, string>(image.Config.Labels).GetValueOrDefault("org.opencontainers.image.version"), out var current) || target <= current)
-                    return Results.Conflict(new { code = "target_must_be_newer" });
-                if (name == "dunckops-docker-agent") agent = container;
-            }
-            if (previous != null)
-                await docker.Containers.RemoveContainerAsync(previous.ID, new ContainerRemoveParameters(), ct);
-            var id = Guid.NewGuid().ToString("N");
-            var version = await docker.System.GetVersionAsync(ct);
-            var created = await docker.Containers.CreateContainerAsync(new CreateContainerParameters
-            {
-                Name = Name,
-                Image = agent!.Image,
-                Entrypoint = new[] { "/bin/bash", "/app/update-runner.sh" },
-                Cmd = new[] { request.TargetVersion, id },
-                Env = new[] { $"DOCKER_API_VERSION={version.APIVersion}" },
-                Labels = new Dictionary<string, string>
-                {
-                    [OwnerLabel] = "true", ["dunckops.update.operation"] = id,
-                    ["dunckops.update.target"] = request.TargetVersion
-                },
-                HostConfig = new HostConfig
-                {
-                    AutoRemove = false,
-                    NetworkMode = "host",
-                    Mounts = new List<Mount>
-                    {
-                        new() { Type = "bind", Source = "/var/run/docker.sock", Target = "/var/run/docker.sock" },
-                        new() { Type = "bind", Source = Root, Target = Root }
-                    },
-                    LogConfig = new LogConfig { Type = "local", Config = new Dictionary<string, string> { ["max-size"] = "1m", ["max-file"] = "2" } }
-                }
-            }, ct);
-            try
-            {
-                if (!await docker.Containers.StartContainerAsync(created.ID, new ContainerStartParameters(), ct))
-                    throw new InvalidOperationException("Updater did not start.");
-            }
-            catch
-            {
-                await docker.Containers.RemoveContainerAsync(created.ID, new ContainerRemoveParameters(), CancellationToken.None);
-                throw;
-            }
-            return Results.Accepted(value: new Status(id, request.TargetVersion, "queued", "accepted"));
+            var platform = await InspectPlatformAsync(ct);
+            if (platform is null) return Results.Conflict(new { code = "unsupported_installation_metadata" });
+            if (target <= platform.Value.Newest) return Results.Conflict(new { code = "target_must_be_newer" });
+            return await LaunchAsync(previous, platform.Value.Agent, request.TargetVersion!, "update", ct);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
@@ -99,6 +51,122 @@ internal sealed class SystemUpdates(IDockerClient docker)
             return Results.Json(new { code = "update_start_failed" }, statusCode: 503);
         }
         finally { gate.Release(); }
+    }
+
+    // The release to roll back to: the newest DunckOps API image kept on this server that is older than the running
+    // one (update.sh keeps the previous release's images). Its pre-update backup is checked by rollback.sh itself.
+    public async Task<string?> GetRollbackTargetAsync(CancellationToken ct)
+    {
+        var platform = await InspectPlatformAsync(ct);
+        if (platform is null) return null;
+        var images = await docker.Images.ListImagesAsync(new ImagesListParameters { All = false }, ct);
+        System.Version? best = null;
+        foreach (var tag in images.SelectMany(image => image.RepoTags ?? []))
+        {
+            var match = Regex.Match(tag, @"\Aghcr\.io/[A-Za-z0-9_.-]+/dunckops-api:([0-9]+\.[0-9]+\.[0-9]+)\z");
+            if (match.Success && System.Version.TryParse(match.Groups[1].Value, out var version) &&
+                version < platform.Value.Oldest && (best is null || version > best))
+                best = version;
+        }
+        return best?.ToString(3);
+    }
+
+    public async Task<IResult> StartRollbackAsync(RollbackRequest request, CancellationToken ct)
+    {
+        if (!Regex.IsMatch(request.TargetVersion ?? "", @"\A[0-9]+\.[0-9]+\.[0-9]+\z") ||
+            !System.Version.TryParse(request.TargetVersion, out var target))
+            return Results.BadRequest(new { code = "invalid_target_version" });
+        await gate.WaitAsync(ct);
+        try
+        {
+            var previous = await FindAsync(ct);
+            if (previous != null && (previous.State.Running || previous.State.Status == "created"))
+                return Results.Conflict(new { code = "update_already_running" });
+            var platform = await InspectPlatformAsync(ct);
+            if (platform is null) return Results.Conflict(new { code = "unsupported_installation_metadata" });
+            if (target >= platform.Value.Oldest) return Results.Conflict(new { code = "target_must_be_older" });
+            return await LaunchAsync(previous, platform.Value.Agent, request.TargetVersion!,
+                request.RestoreControlDb ? "rollback-restore-control-db" : "rollback", ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            Console.Error.WriteLine($"[SystemUpdates] Rollback start failed: {ex}");
+            return Results.Json(new { code = "update_start_failed" }, statusCode: 503);
+        }
+        finally { gate.Release(); }
+    }
+
+    // The four platform containers must belong to the standard installation; returns their oldest and newest release
+    // (equal unless an update stopped halfway) and the agent container, whose image runs the updater.
+    private async Task<(System.Version Oldest, System.Version Newest, ContainerInspectResponse Agent)?> InspectPlatformAsync(CancellationToken ct)
+    {
+        ContainerInspectResponse? agent = null;
+        System.Version? oldest = null, newest = null;
+        foreach (var name in new[] { "dunckops-api", "dunckops-worker", "dunckops-web", "dunckops-docker-agent" })
+        {
+            ContainerInspectResponse container;
+            try { container = await docker.Containers.InspectContainerAsync(name, ct); }
+            catch (DockerContainerNotFoundException) { return null; }
+            var labels = new Dictionary<string, string>(container.Config.Labels);
+            if (!container.State.Running || labels.GetValueOrDefault("dunckops.managed") != "true" ||
+                labels.GetValueOrDefault("com.docker.compose.project") != "dunckops-platform" ||
+                labels.GetValueOrDefault("com.docker.compose.project.working_dir") != Root ||
+                labels.GetValueOrDefault("com.docker.compose.project.config_files") !=
+                    $"{Root}/docker-compose.prod.yml,{Root}/docker-compose.docker-ops.prod.yml")
+                return null;
+            var image = await docker.Images.InspectImageAsync(container.Image, ct);
+            if (!System.Version.TryParse(new Dictionary<string, string>(image.Config.Labels).GetValueOrDefault("org.opencontainers.image.version"), out var current))
+                return null;
+            if (oldest is null || current < oldest) oldest = current;
+            if (newest is null || current > newest) newest = current;
+            if (name == "dunckops-docker-agent") agent = container;
+        }
+        return (oldest!, newest!, agent!);
+    }
+
+    private async Task<IResult> LaunchAsync(ContainerInspectResponse? previous, ContainerInspectResponse agent,
+        string targetVersion, string mode, CancellationToken ct)
+    {
+        if (previous != null)
+            await docker.Containers.RemoveContainerAsync(previous.ID, new ContainerRemoveParameters(), ct);
+        var id = Guid.NewGuid().ToString("N");
+        var kind = mode == "update" ? "update" : "rollback";
+        var version = await docker.System.GetVersionAsync(ct);
+        var created = await docker.Containers.CreateContainerAsync(new CreateContainerParameters
+        {
+            Name = Name,
+            Image = agent.Image,
+            Entrypoint = new[] { "/bin/bash", "/app/update-runner.sh" },
+            Cmd = new[] { targetVersion, id, mode },
+            Env = new[] { $"DOCKER_API_VERSION={version.APIVersion}" },
+            Labels = new Dictionary<string, string>
+            {
+                [OwnerLabel] = "true", ["dunckops.update.operation"] = id,
+                ["dunckops.update.target"] = targetVersion, [KindLabel] = kind
+            },
+            HostConfig = new HostConfig
+            {
+                AutoRemove = false,
+                NetworkMode = "host",
+                Mounts = new List<Mount>
+                {
+                    new() { Type = "bind", Source = "/var/run/docker.sock", Target = "/var/run/docker.sock" },
+                    new() { Type = "bind", Source = Root, Target = Root }
+                },
+                LogConfig = new LogConfig { Type = "local", Config = new Dictionary<string, string> { ["max-size"] = "1m", ["max-file"] = "2" } }
+            }
+        }, ct);
+        try
+        {
+            if (!await docker.Containers.StartContainerAsync(created.ID, new ContainerStartParameters(), ct))
+                throw new InvalidOperationException("Updater did not start.");
+        }
+        catch
+        {
+            await docker.Containers.RemoveContainerAsync(created.ID, new ContainerRemoveParameters(), CancellationToken.None);
+            throw;
+        }
+        return Results.Accepted(value: new Status(id, targetVersion, "queued", "accepted", kind));
     }
 
     private async Task<ContainerInspectResponse?> FindAsync(CancellationToken ct)
@@ -118,8 +186,9 @@ internal sealed class SystemUpdates(IDockerClient docker)
         var container = await FindAsync(ct);
         if (container == null) return null;
         var labels = container.Config.Labels;
+        var kind = labels.TryGetValue(KindLabel, out var labelKind) && labelKind == "rollback" ? "rollback" : "update";
         var fallback = new Status(labels["dunckops.update.operation"], labels["dunckops.update.target"],
-            container.State.Running || container.State.Status == "created" ? "queued" : "completion_unknown", "status_unavailable");
+            container.State.Running || container.State.Status == "created" ? "queued" : "completion_unknown", "status_unavailable", kind);
         try
         {
             var archive = await docker.Containers.GetArchiveFromContainerAsync(container.ID,
@@ -143,14 +212,16 @@ internal sealed class SystemUpdates(IDockerClient docker)
                 new JsonSerializerOptions(JsonSerializerDefaults.Web), ct);
             if (status == null || status.OperationId != fallback.OperationId || status.TargetVersion != fallback.TargetVersion)
                 return fallback;
+            status = status with { Kind = kind };
             var code = status.State switch
             {
                 "queued" => "accepted", "backup" => "backup_running", "pulling" => "pulling_images",
                 "restarting" => "restarting_platform", "completed" => "release_verified",
-                "failed" => "update_failed_manual_recovery", _ => null
+                "failed" => "update_failed_manual_recovery",
+                "blocked" => "rollback_needs_control_db_restore", "aborted" => "rollback_not_changed", _ => null
             };
             if (code == null || status.Code != code) return fallback;
-            if (!container.State.Running && status.State is not ("completed" or "failed"))
+            if (!container.State.Running && status.State is not ("completed" or "failed" or "blocked" or "aborted"))
                 return fallback with { State = "completion_unknown", Code = "updater_interrupted_manual_recovery" };
             return status;
         }
